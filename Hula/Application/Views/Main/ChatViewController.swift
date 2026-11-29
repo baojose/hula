@@ -450,26 +450,64 @@ class ChatViewController: UIViewController {
             unwrapsJSON: false
         )
     }
-    
+
+    /// Hour buckets for `updateData`. Walks `chat` in order. A date must be
+    /// a `String` and `chatDateSectionKey` must be non-nil, or the message
+    /// is skipped. The key is that raw prefix. Do not trim first.
+    /// `" 2026-11-28T10:02:00.000Z "` becomes `" 2026-11-28T1"`, which is
+    /// not `"2026-11-28T10"`. The same prefix appends to the existing
+    /// bucket and does not append `sectionKeys` again. Keys stay in
+    /// first-seen order, not sorted. Do not use the last message's date
+    /// as the section key. Do not replace the key with
+    /// `chatSectionHeaderTitle`. Do not fold this into
+    /// `chatSectionHeaderTitle`, `chatHeaderRelativeLabel`, or
+    /// `chatCloseDismiss`. This step does not dismiss, post, reload
+    /// trades, filter dates, replace the polled chat, or unwrap JSON.
+    class func chatHourSections(chat: [NSDictionary]) -> ChatHourSections {
+        var sectionKeys: [String] = []
+        let sortedChat = NSMutableDictionary()
+        var skippedCount = 0
+        var appendedToExisting = false
+        for message in chat {
+            if let date = message.object(forKey: "date") as? String,
+                let dateExtract = CommonUtils.chatDateSectionKey(date) {
+                if var exists = sortedChat.object(forKey: dateExtract) as? [NSDictionary] {
+                    exists.append(message)
+                    sortedChat.setValue(exists, forKey: dateExtract)
+                    appendedToExisting = true
+                } else {
+                    sortedChat.setValue([message], forKey: dateExtract)
+                    sectionKeys.append(dateExtract)
+                }
+            } else {
+                skippedCount += 1
+            }
+        }
+        return ChatHourSections(
+            sectionKeys: sectionKeys,
+            sortedChat: sortedChat,
+            skippedCount: skippedCount,
+            appendedToExisting: appendedToExisting,
+            readsLastMessageDate: false,
+            trimsDate: false,
+            sortsKeys: false,
+            usesHeaderTitle: false,
+            dismissesChat: false,
+            posts: false,
+            reloadsTrades: false,
+            filtersDates: false,
+            replacesChat: false,
+            unwrapsJSON: false
+        )
+    }
+
     func updateData(forze: Bool){
         let prev_co = self.chatTableView.contentOffset
         let prev_sect = self.sectionKeys.count
         let prev_chats = self.sortedChat.hashValue
-        self.sectionKeys = []
-        self.sortedChat = [:]
-        for message in self.chat{
-            if let date = message.object(forKey: "date") as? String,
-                let date_extract = CommonUtils.chatDateSectionKey(date) {
-                //print(date_extract)
-                if var exists = self.sortedChat.object(forKey: date_extract) as? [NSDictionary]{
-                    exists.append(message)
-                    self.sortedChat.setValue(exists, forKey: date_extract)
-                } else {
-                    self.sortedChat.setValue([message], forKey: date_extract)
-                    self.sectionKeys.append(date_extract)
-                }
-            }
-        }
+        let grouped = ChatViewController.chatHourSections(chat: self.chat)
+        self.sectionKeys = grouped.sectionKeys
+        self.sortedChat = grouped.sortedChat
         self.chatTableView.reloadData()
         if (prev_sect != self.sectionKeys.count) || (prev_chats != self.sortedChat.hashValue) || forze {
             print("refreshing chat...")
@@ -805,6 +843,29 @@ struct ChatCloseDismiss {
     let refreshesChat: Bool
     let replacesChat: Bool
     let filtersDates: Bool
+    let unwrapsJSON: Bool
+}
+
+/// Hour sections built by `updateData`. `sectionKeys` are raw
+/// `chatDateSectionKey` prefixes in first-seen order. A repeated prefix
+/// appends to that bucket. `readsLastMessageDate`, `trimsDate`,
+/// `sortsKeys`, `usesHeaderTitle`, `dismissesChat`, `posts`,
+/// `reloadsTrades`, `filtersDates`, `replacesChat`, and `unwrapsJSON`
+/// stay false. Do not fold this into `chatSectionHeaderTitle`.
+struct ChatHourSections {
+    let sectionKeys: [String]
+    let sortedChat: NSMutableDictionary
+    let skippedCount: Int
+    let appendedToExisting: Bool
+    let readsLastMessageDate: Bool
+    let trimsDate: Bool
+    let sortsKeys: Bool
+    let usesHeaderTitle: Bool
+    let dismissesChat: Bool
+    let posts: Bool
+    let reloadsTrades: Bool
+    let filtersDates: Bool
+    let replacesChat: Bool
     let unwrapsJSON: Bool
 }
 
