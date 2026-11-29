@@ -20486,6 +20486,268 @@ class HulaTests: XCTestCase {
         ))
     }
 
+    func testChatHourSectionsKeepRawPrefixInFirstSeenOrder() {
+        let productsReceivedTag = 90441
+        XCTAssertTrue(ProductIdentityPolicy.identifiersMatch(nil, ""))
+        XCTAssertFalse(TradeTurnPolicy.idsMatch(nil, ""))
+        XCTAssertNotEqual(
+            TradeTurnPolicy.idsMatch(nil, ""),
+            ProductIdentityPolicy.identifiersMatch(nil, "")
+        )
+        XCTAssertEqual(ChatViewController.chatHeaderRelativeLabel(fromISO: nil), "")
+        XCTAssertEqual(ChatViewController.chatHeaderRelativeLabel(fromISO: ""), "")
+        XCTAssertEqual(
+            ChatViewController.chatHeaderRelativeLabel(fromISO: nil),
+            CommonUtils.sharedInstance.relativeDateLabel(fromISO: nil, numericDates: true)
+        )
+        let spacedLabel = ChatViewController.chatHeaderRelativeLabel(fromISO: " ")
+        XCTAssertFalse(spacedLabel.isEmpty)
+        XCTAssertNotEqual(spacedLabel, " ")
+        XCTAssertNotEqual(spacedLabel, "")
+        let oldISO = "2020-01-01T00:00:00.000Z"
+        let oldLabel = ChatViewController.chatHeaderRelativeLabel(fromISO: oldISO)
+        XCTAssertFalse(oldLabel.isEmpty)
+        XCTAssertEqual(CommonUtils.chatDateSectionKey(oldISO), "2020-01-01T00")
+        XCTAssertNotEqual(oldLabel, CommonUtils.chatDateSectionKey(oldISO))
+
+        func row(_ date: Any?, _ message: String) -> NSDictionary {
+            let item = NSMutableDictionary()
+            if let date = date {
+                item.setValue(date, forKey: "date")
+            }
+            item.setValue(message, forKey: "message")
+            return item
+        }
+        func grouped(_ chat: [NSDictionary]) -> ChatHourSections {
+            return ChatViewController.chatHourSections(chat: chat)
+        }
+        func texts(_ decision: ChatHourSections, _ key: String) -> [String] {
+            let rows = decision.sortedChat.object(forKey: key) as? [NSDictionary] ?? []
+            var messages = [String]()
+            for item in rows {
+                messages.append(item.object(forKey: "message") as? String ?? "")
+            }
+            return messages
+        }
+        func allTexts(_ decision: ChatHourSections) -> [String] {
+            var messages = [String]()
+            for key in decision.sectionKeys {
+                for message in texts(decision, key) {
+                    messages.append(message)
+                }
+            }
+            return messages
+        }
+        func assertIdle(_ decision: ChatHourSections) {
+            XCTAssertFalse(decision.readsLastMessageDate)
+            XCTAssertFalse(decision.trimsDate)
+            XCTAssertFalse(decision.sortsKeys)
+            XCTAssertFalse(decision.usesHeaderTitle)
+            XCTAssertFalse(decision.dismissesChat)
+            XCTAssertFalse(decision.posts)
+            XCTAssertFalse(decision.reloadsTrades)
+            XCTAssertFalse(decision.filtersDates)
+            XCTAssertFalse(decision.replacesChat)
+            XCTAssertFalse(decision.unwrapsJSON)
+        }
+
+        let empty = grouped([])
+        assertIdle(empty)
+        XCTAssertEqual(empty.sectionKeys, [])
+        XCTAssertEqual(empty.sortedChat.count, 0)
+        XCTAssertEqual(empty.skippedCount, 0)
+        XCTAssertFalse(empty.appendedToExisting)
+
+        let hour10 = "2026-11-28T10:02:00.000Z"
+        let hour10Later = "2026-11-28T10:59:00.000Z"
+        let hour11 = "2026-11-28T11:01:00.000Z"
+        let hour22 = "2026-11-28T22:15:00.000Z"
+        let hour01 = "2026-11-28T01:00:00.000Z"
+        XCTAssertEqual(CommonUtils.chatDateSectionKey(hour10), "2026-11-28T10")
+        XCTAssertEqual(CommonUtils.chatDateSectionKey(hour10Later), "2026-11-28T10")
+        XCTAssertEqual(CommonUtils.chatDateSectionKey("2026-07"), "2026-07")
+        XCTAssertNil(CommonUtils.chatDateSectionKey(""))
+
+        let padded = " 2026-11-28T10:02:00.000Z "
+        let paddedKey = " 2026-11-28T1"
+        XCTAssertEqual(CommonUtils.chatDateSectionKey(padded), paddedKey)
+        XCTAssertNotEqual(paddedKey, "2026-11-28T10")
+        XCTAssertNotEqual(paddedKey, "2026-11-28T10:02:00.000Z")
+        XCTAssertNotEqual(CommonUtils.chatDateSectionKey(padded), CommonUtils.chatDateSectionKey(hour10))
+        let wide = String(repeating: Character(" "), count: 13)
+        XCTAssertEqual(CommonUtils.chatDateSectionKey(wide + "extra"), wide)
+        XCTAssertNil(CommonUtils.nonEmptyTrimmed(wide))
+        XCTAssertNotEqual(wide, "")
+
+        let skipped = grouped([
+            row(nil, "missing"),
+            row(NSNull(), "null"),
+            row(NSNumber(value: 0), "number"),
+            row(true, "bool"),
+            row(false, "bool-false"),
+            row("", "empty"),
+            row(NSArray(object: hour10), "array"),
+            row(["date": hour10] as NSDictionary, "dict"),
+            row(hour10, "kept"),
+            row(" ", "space"),
+            row("\n", "newline"),
+            row("\t", "tab"),
+            row("0", "zero-string")
+        ])
+        assertIdle(skipped)
+        XCTAssertEqual(skipped.skippedCount, 8)
+        XCTAssertFalse(skipped.appendedToExisting)
+        XCTAssertEqual(skipped.sectionKeys, [
+            "2026-11-28T10",
+            " ",
+            "\n",
+            "\t",
+            "0"
+        ])
+        XCTAssertFalse(skipped.sectionKeys.contains(""))
+        XCTAssertTrue(skipped.sectionKeys.contains("0"))
+        XCTAssertEqual(texts(skipped, "2026-11-28T10"), ["kept"])
+        XCTAssertEqual(texts(skipped, " "), ["space"])
+        XCTAssertEqual(texts(skipped, "\n"), ["newline"])
+        XCTAssertEqual(texts(skipped, "\t"), ["tab"])
+        XCTAssertEqual(texts(skipped, "0"), ["zero-string"])
+        XCTAssertEqual(allTexts(skipped), ["kept", "space", "newline", "tab", "zero-string"])
+        XCTAssertNotEqual(skipped.sectionKeys[1], spacedLabel)
+        XCTAssertNotEqual(skipped.sectionKeys[1], "")
+        XCTAssertNotEqual(texts(skipped, "0"), ["number"])
+
+        let sameHour = grouped([
+            row(hour10, "older"),
+            row(hour10Later, "newer"),
+            row(hour11, "next")
+        ])
+        assertIdle(sameHour)
+        XCTAssertTrue(sameHour.appendedToExisting)
+        XCTAssertEqual(sameHour.skippedCount, 0)
+        XCTAssertEqual(sameHour.sectionKeys, ["2026-11-28T10", "2026-11-28T11"])
+        XCTAssertEqual(sameHour.sectionKeys.count, 2)
+        XCTAssertEqual(texts(sameHour, "2026-11-28T10"), ["older", "newer"])
+        XCTAssertEqual(texts(sameHour, "2026-11-28T11"), ["next"])
+        XCTAssertNotEqual(texts(sameHour, "2026-11-28T10"), ["newer"])
+        XCTAssertNotEqual(sameHour.sectionKeys, ["2026-11-28T11"])
+
+        let interleaved = grouped([
+            row(hour10, "older"),
+            row(hour22, "mid"),
+            row(hour10Later, "newer")
+        ])
+        assertIdle(interleaved)
+        XCTAssertTrue(interleaved.appendedToExisting)
+        XCTAssertEqual(interleaved.sectionKeys, ["2026-11-28T10", "2026-11-28T22"])
+        XCTAssertEqual(texts(interleaved, "2026-11-28T10"), ["older", "newer"])
+        XCTAssertEqual(texts(interleaved, "2026-11-28T22"), ["mid"])
+        XCTAssertNotEqual(interleaved.sectionKeys, ["2026-11-28T22"])
+        XCTAssertNotEqual(texts(interleaved, "2026-11-28T22"), ["older", "mid", "newer"])
+
+        let unsorted = grouped([
+            row(hour22, "late"),
+            row(hour01, "early")
+        ])
+        assertIdle(unsorted)
+        XCTAssertEqual(unsorted.sectionKeys, ["2026-11-28T22", "2026-11-28T01"])
+        XCTAssertNotEqual(unsorted.sectionKeys, unsorted.sectionKeys.sorted())
+        XCTAssertEqual(texts(unsorted, "2026-11-28T22"), ["late"])
+        XCTAssertEqual(texts(unsorted, "2026-11-28T01"), ["early"])
+
+        let paddedGroups = grouped([
+            row(padded, "pad"),
+            row(hour10, "plain"),
+            row(wide + "extra", "wide")
+        ])
+        assertIdle(paddedGroups)
+        XCTAssertFalse(paddedGroups.trimsDate)
+        XCTAssertFalse(paddedGroups.appendedToExisting)
+        XCTAssertEqual(paddedGroups.sectionKeys, [paddedKey, "2026-11-28T10", wide])
+        XCTAssertNotEqual(paddedGroups.sectionKeys[0], "2026-11-28T10")
+        XCTAssertNotEqual(paddedGroups.sectionKeys[0], padded)
+        XCTAssertEqual(texts(paddedGroups, paddedKey), ["pad"])
+        XCTAssertEqual(texts(paddedGroups, "2026-11-28T10"), ["plain"])
+        XCTAssertEqual(texts(paddedGroups, wide), ["wide"])
+
+        let shortDate = grouped([row("2026-07", "short"), row("2026-11-28T10", "exact")])
+        assertIdle(shortDate)
+        XCTAssertEqual(shortDate.sectionKeys, ["2026-07", "2026-11-28T10"])
+        XCTAssertEqual(texts(shortDate, "2026-07"), ["short"])
+        XCTAssertEqual(texts(shortDate, "2026-11-28T10"), ["exact"])
+
+        let firstThenLast = grouped([
+            row(hour10, "keep"),
+            row(nil, "missing"),
+            row(hour22, "later")
+        ])
+        assertIdle(firstThenLast)
+        XCTAssertEqual(firstThenLast.sectionKeys, ["2026-11-28T10", "2026-11-28T22"])
+        XCTAssertNotEqual(firstThenLast.sectionKeys, ["2026-11-28T22"])
+        XCTAssertEqual(texts(firstThenLast, "2026-11-28T10"), ["keep"])
+        XCTAssertEqual(texts(firstThenLast, "2026-11-28T22"), ["later"])
+        XCTAssertFalse(firstThenLast.readsLastMessageDate)
+        XCTAssertEqual(firstThenLast.skippedCount, 1)
+
+        let headerSource = grouped([
+            row(oldISO, "a"),
+            row("2020-01-01T00:30:00.000Z", "b")
+        ])
+        assertIdle(headerSource)
+        XCTAssertEqual(headerSource.sectionKeys, ["2020-01-01T00"])
+        XCTAssertTrue(headerSource.appendedToExisting)
+        XCTAssertEqual(texts(headerSource, "2020-01-01T00"), ["a", "b"])
+        XCTAssertNotEqual(headerSource.sectionKeys[0], oldLabel)
+        XCTAssertFalse(headerSource.usesHeaderTitle)
+        let header = ChatViewController.chatSectionHeaderTitle(
+            sectionKeys: headerSource.sectionKeys,
+            section: 0,
+            sortedChat: headerSource.sortedChat,
+            relativeLabel: { date in
+                return ChatViewController.chatHeaderRelativeLabel(fromISO: date)
+            }
+        )
+        XCTAssertEqual(header.sectionKey, headerSource.sectionKeys[0])
+        XCTAssertEqual(header.title, oldLabel)
+        XCTAssertNotEqual(header.title, headerSource.sectionKeys[0])
+        XCTAssertEqual(header.dateText, oldISO)
+        XCTAssertNotEqual(header.dateText, "2020-01-01T00:30:00.000Z")
+        XCTAssertFalse(header.readsLastComment)
+        XCTAssertFalse(header.dismissesChat)
+        XCTAssertEqual(headerSource.sectionKeys, ["2020-01-01T00"])
+
+        let close = ChatViewController.chatCloseDismiss(
+            tradeId: " bike ",
+            draft: " hello ",
+            httpOk: true,
+            json: NSDictionary()
+        )
+        XCTAssertTrue(close.dismissesChat)
+        XCTAssertTrue(close.reloadsTrades)
+        XCTAssertFalse(close.posts)
+        XCTAssertNotEqual(close.dismissesChat, headerSource.dismissesChat)
+        XCTAssertNotEqual(close.reloadsTrades, headerSource.reloadsTrades)
+        XCTAssertEqual(close.tradeId, " bike ")
+        XCTAssertNotEqual(close.tradeId, "bike")
+
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.portrait))
+        XCTAssertNil(HLSwappViewController.chatSegueBadgeHide(
+            resolvedTrade: nil,
+            storedPeerId: " bike "
+        ).hidesCurrentChatBadge)
+        XCTAssertFalse(TradeTurnPolicy.showsWaitingForReply(
+            turnUserId: "peer",
+            viewerId: "me",
+            waitingTurnEnabled: false
+        ))
+        XCTAssertFalse(TradeTurnPolicy.shouldBlockOffer(
+            turnUserId: "peer",
+            viewerId: "me",
+            buttonTag: 1,
+            productsReceivedTag: productsReceivedTag,
+            turnGateEnabled: false
+        ))
+    }
+
     private func nickJSON(_ raw: String) -> Any? {
         guard let data = raw.data(using: String.Encoding.utf8) else {
             return nil
