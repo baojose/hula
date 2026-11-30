@@ -712,52 +712,159 @@ extension ChatViewController: UITableViewDelegate, UITableViewDataSource{
         }
         return 100.0
     }
+
+    /// Bubble chrome for one chat row. A missing comment applies nothing.
+    /// When a comment exists, the name starts as `youLabel` (localized
+    /// "You" at the call site). The message is `as? String ?? ""`. Own vs
+    /// other uses `idsMatch`. A nil viewer is not the author of `""`. Do
+    /// not trim. `" "` matches only `" "`. Do not use `identifiersMatch`.
+    /// An own message uses the raw `userNick` (nil stays nil), left
+    /// alignment, white text, `appMainColor`, the left image, and
+    /// `origin.x = 121`. An other message keeps `youLabel`, right
+    /// alignment, dark gray text, gray `0.9`, the right image, and
+    /// `origin.x = 182`. Do not swap those positions. Do not look up a
+    /// peer nick. Do not build the image URL here. Do not fold this into
+    /// `chatHourSections`, `chatSectionHeaderTitle`, or `messageRowHeight`.
+    /// This step does not change the row height, dismiss, post, reload
+    /// trades, filter dates, replace the polled chat, or unwrap JSON.
+    class func chatCellChrome(
+        comment: NSDictionary?,
+        viewerId: String?,
+        userNick: String?,
+        youLabel: String
+    ) -> ChatCellChrome {
+        func decision(
+            appliesChrome: Bool,
+            nameText: String?,
+            messageText: String,
+            authorId: String,
+            isOwnMessage: Bool,
+            nameAlignment: NSTextAlignment,
+            messageAlignment: NSTextAlignment,
+            bubbleColor: UIColor,
+            messageColor: UIColor,
+            showsLeftImage: Bool,
+            showsRightImage: Bool,
+            imageUserId: String,
+            holderOriginX: CGFloat
+        ) -> ChatCellChrome {
+            return ChatCellChrome(
+                appliesChrome: appliesChrome,
+                nameText: nameText,
+                messageText: messageText,
+                authorId: authorId,
+                isOwnMessage: isOwnMessage,
+                nameAlignment: nameAlignment,
+                messageAlignment: messageAlignment,
+                bubbleColor: bubbleColor,
+                messageColor: messageColor,
+                showsLeftImage: showsLeftImage,
+                showsRightImage: showsRightImage,
+                imageUserId: imageUserId,
+                holderOriginX: holderOriginX,
+                looksUpPeerNick: false,
+                trimsAuthor: false,
+                trimsMessage: false,
+                usesIdentifiersMatch: false,
+                buildsImageURL: false,
+                changesRowHeight: false,
+                groupsHours: false,
+                usesHeaderTitle: false,
+                dismissesChat: false,
+                posts: false,
+                reloadsTrades: false,
+                filtersDates: false,
+                replacesChat: false,
+                unwrapsJSON: false
+            )
+        }
+        guard let comment = comment else {
+            return decision(
+                appliesChrome: false,
+                nameText: nil,
+                messageText: "",
+                authorId: "",
+                isOwnMessage: false,
+                nameAlignment: .left,
+                messageAlignment: .left,
+                bubbleColor: UIColor.clear,
+                messageColor: UIColor.clear,
+                showsLeftImage: false,
+                showsRightImage: false,
+                imageUserId: "",
+                holderOriginX: 0
+            )
+        }
+        let message = comment.object(forKey: "message") as? String ?? ""
+        let authorId = ChatMessageOwnershipPolicy.authorId(comment.object(forKey: "user_id"))
+        let own = ChatMessageOwnershipPolicy.isOwnMessage(authorId: authorId, viewerId: viewerId)
+        if own {
+            return decision(
+                appliesChrome: true,
+                nameText: userNick,
+                messageText: message,
+                authorId: authorId,
+                isOwnMessage: true,
+                nameAlignment: .left,
+                messageAlignment: .left,
+                bubbleColor: HulaConstants.appMainColor,
+                messageColor: UIColor.white,
+                showsLeftImage: true,
+                showsRightImage: false,
+                imageUserId: authorId,
+                holderOriginX: 121
+            )
+        }
+        return decision(
+            appliesChrome: true,
+            nameText: youLabel,
+            messageText: message,
+            authorId: authorId,
+            isOwnMessage: false,
+            nameAlignment: .right,
+            messageAlignment: .right,
+            bubbleColor: UIColor(red: 0.9, green: 0.9, blue: 0.9, alpha: 1),
+            messageColor: UIColor.darkGray,
+            showsLeftImage: false,
+            showsRightImage: true,
+            imageUserId: authorId,
+            holderOriginX: 182
+        )
+    }
     
     
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         
         let cell = tableView.dequeueReusableCell(withIdentifier: "chatCell") as! ChatTableViewCell
         
-        if let data = ChatViewController.comment(
+        let data = ChatViewController.comment(
             in: sortedChat,
             sectionKeys: sectionKeys,
             section: indexPath.section,
             row: indexPath.row
-        ) {
-            
-            cell.userNameLabel.text = NSLocalizedString("You", comment: "")
-            let message = data.object(forKey: "message") as? String ?? ""
-            cell.messageText.text = message
-            let user_id = ChatMessageOwnershipPolicy.authorId(data.object(forKey: "user_id"))
-            if ChatMessageOwnershipPolicy.isOwnMessage(authorId: user_id, viewerId: HulaUser.sharedInstance.userId) {
-                // my message
-                cell.userNameLabel.text = HulaUser.sharedInstance.userNick
-                cell.userNameLabel.textAlignment = .left
-                cell.messageText.textAlignment = .left
-                cell.mainHolder.backgroundColor = HulaConstants.appMainColor
-                cell.messageText.textColor = UIColor.white
-                cell.leftUserImage.isHidden = false
-                cell.rightUserImage.isHidden = true
-                cell.leftUserImage.loadImageFromURL(urlString: CommonUtils.sharedInstance.userImageURL(userId: user_id))
-                cell.mainHolder.frame.origin.x = 121
-                //print(user_id)
-                //print("+++++ my message")
-                //print("+++++ pos: \(cell.mainHolder.frame.origin.x)")
-            } else {
-                // other's message
-                cell.mainHolder.backgroundColor = UIColor(red: 0.9, green: 0.9, blue: 0.9, alpha: 1)
-                cell.userNameLabel.textAlignment = .right
-                cell.messageText.textAlignment = .right
-                cell.messageText.textColor = UIColor.darkGray
-                cell.leftUserImage.isHidden = true
-                cell.rightUserImage.isHidden = false
-                cell.rightUserImage.loadImageFromURL(urlString: CommonUtils.sharedInstance.userImageURL(userId: user_id))
-                
-                
-                cell.mainHolder.frame.origin.x = 182
-                //print("+++++ others message")
-                
+        )
+        let chrome = ChatViewController.chatCellChrome(
+            comment: data,
+            viewerId: HulaUser.sharedInstance.userId,
+            userNick: HulaUser.sharedInstance.userNick,
+            youLabel: NSLocalizedString("You", comment: "")
+        )
+        if chrome.appliesChrome {
+            cell.userNameLabel.text = chrome.nameText
+            cell.messageText.text = chrome.messageText
+            cell.userNameLabel.textAlignment = chrome.nameAlignment
+            cell.messageText.textAlignment = chrome.messageAlignment
+            cell.mainHolder.backgroundColor = chrome.bubbleColor
+            cell.messageText.textColor = chrome.messageColor
+            cell.leftUserImage.isHidden = !chrome.showsLeftImage
+            cell.rightUserImage.isHidden = !chrome.showsRightImage
+            if chrome.showsLeftImage {
+                cell.leftUserImage.loadImageFromURL(urlString: CommonUtils.sharedInstance.userImageURL(userId: chrome.imageUserId))
             }
+            if chrome.showsRightImage {
+                cell.rightUserImage.loadImageFromURL(urlString: CommonUtils.sharedInstance.userImageURL(userId: chrome.imageUserId))
+            }
+            cell.mainHolder.frame.origin.x = chrome.holderOriginX
         }
         return cell
     }
@@ -883,6 +990,45 @@ struct ChatSectionHeaderTitle {
     let readFirstComment: Bool
     let readsLastComment: Bool
     let trimsKey: Bool
+    let dismissesChat: Bool
+    let posts: Bool
+    let reloadsTrades: Bool
+    let filtersDates: Bool
+    let replacesChat: Bool
+    let unwrapsJSON: Bool
+}
+
+/// Chat row chrome. A missing comment leaves `appliesChrome` false. An own
+/// message uses the raw nick, left alignment, white text, `appMainColor`,
+/// the left image, and x = 121. An other message keeps `youLabel`, right
+/// alignment, dark gray text, gray 0.9, the right image, and x = 182.
+/// `looksUpPeerNick`, `trimsAuthor`, `trimsMessage`, `usesIdentifiersMatch`,
+/// `buildsImageURL`, `changesRowHeight`, `groupsHours`, `usesHeaderTitle`,
+/// `dismissesChat`, `posts`, `reloadsTrades`, `filtersDates`,
+/// `replacesChat`, and `unwrapsJSON` stay false. Do not fold this into
+/// `chatHourSections` or `chatSectionHeaderTitle`.
+struct ChatCellChrome {
+    let appliesChrome: Bool
+    let nameText: String?
+    let messageText: String
+    let authorId: String
+    let isOwnMessage: Bool
+    let nameAlignment: NSTextAlignment
+    let messageAlignment: NSTextAlignment
+    let bubbleColor: UIColor
+    let messageColor: UIColor
+    let showsLeftImage: Bool
+    let showsRightImage: Bool
+    let imageUserId: String
+    let holderOriginX: CGFloat
+    let looksUpPeerNick: Bool
+    let trimsAuthor: Bool
+    let trimsMessage: Bool
+    let usesIdentifiersMatch: Bool
+    let buildsImageURL: Bool
+    let changesRowHeight: Bool
+    let groupsHours: Bool
+    let usesHeaderTitle: Bool
     let dismissesChat: Bool
     let posts: Bool
     let reloadsTrades: Bool

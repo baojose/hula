@@ -20748,6 +20748,325 @@ class HulaTests: XCTestCase {
         ))
     }
 
+    func testChatCellChromeKeepsOwnAndOtherSides() {
+        let productsReceivedTag = 90441
+        XCTAssertTrue(ProductIdentityPolicy.identifiersMatch(nil, ""))
+        XCTAssertFalse(TradeTurnPolicy.idsMatch(nil, ""))
+        XCTAssertNotEqual(
+            TradeTurnPolicy.idsMatch(nil, ""),
+            ProductIdentityPolicy.identifiersMatch(nil, "")
+        )
+
+        func comment(_ message: Any?, _ userId: Any?) -> NSDictionary {
+            let item = NSMutableDictionary()
+            if let message = message {
+                item.setValue(message, forKey: "message")
+            }
+            if let userId = userId {
+                item.setValue(userId, forKey: "user_id")
+            }
+            return item
+        }
+        func chrome(
+            _ comment: NSDictionary?,
+            _ viewer: String?,
+            _ nick: String?,
+            _ you: String = "You"
+        ) -> ChatCellChrome {
+            return ChatViewController.chatCellChrome(
+                comment: comment,
+                viewerId: viewer,
+                userNick: nick,
+                youLabel: you
+            )
+        }
+        func assertIdle(_ decision: ChatCellChrome) {
+            XCTAssertFalse(decision.looksUpPeerNick)
+            XCTAssertFalse(decision.trimsAuthor)
+            XCTAssertFalse(decision.trimsMessage)
+            XCTAssertFalse(decision.usesIdentifiersMatch)
+            XCTAssertFalse(decision.buildsImageURL)
+            XCTAssertFalse(decision.changesRowHeight)
+            XCTAssertFalse(decision.groupsHours)
+            XCTAssertFalse(decision.usesHeaderTitle)
+            XCTAssertFalse(decision.dismissesChat)
+            XCTAssertFalse(decision.posts)
+            XCTAssertFalse(decision.reloadsTrades)
+            XCTAssertFalse(decision.filtersDates)
+            XCTAssertFalse(decision.replacesChat)
+            XCTAssertFalse(decision.unwrapsJSON)
+        }
+        func assertGray(_ color: UIColor) {
+            var red: CGFloat = 0
+            var green: CGFloat = 0
+            var blue: CGFloat = 0
+            var alpha: CGFloat = 0
+            XCTAssertTrue(color.getRed(&red, green: &green, blue: &blue, alpha: &alpha))
+            XCTAssertEqual(Double(red), 0.9, accuracy: 0.001)
+            XCTAssertEqual(Double(green), 0.9, accuracy: 0.001)
+            XCTAssertEqual(Double(blue), 0.9, accuracy: 0.001)
+            XCTAssertEqual(Double(alpha), 1.0, accuracy: 0.001)
+            XCTAssertNotEqual(color, HulaConstants.appMainColor)
+            XCTAssertNotEqual(color, UIColor.white)
+        }
+        func assertOwn(
+            _ decision: ChatCellChrome,
+            name: String?,
+            message: String,
+            author: String
+        ) {
+            XCTAssertTrue(decision.appliesChrome)
+            XCTAssertTrue(decision.isOwnMessage)
+            if let name = name {
+                XCTAssertEqual(decision.nameText, name as String?)
+            } else {
+                XCTAssertNil(decision.nameText)
+            }
+            XCTAssertEqual(decision.messageText, message)
+            XCTAssertEqual(decision.authorId, author)
+            XCTAssertEqual(decision.imageUserId, author)
+            if let imageURL = CommonUtils.userImageURL(
+                apiBase: HulaConstants.apiURL,
+                userId: author
+            ) {
+                XCTAssertNotEqual(decision.imageUserId, imageURL)
+            }
+            XCTAssertEqual(decision.nameAlignment, NSTextAlignment.left)
+            XCTAssertEqual(decision.messageAlignment, NSTextAlignment.left)
+            XCTAssertEqual(decision.bubbleColor, HulaConstants.appMainColor)
+            XCTAssertEqual(decision.messageColor, UIColor.white)
+            XCTAssertTrue(decision.showsLeftImage)
+            XCTAssertFalse(decision.showsRightImage)
+            XCTAssertEqual(decision.holderOriginX, CGFloat(121))
+            XCTAssertNotEqual(decision.holderOriginX, CGFloat(182))
+            assertIdle(decision)
+        }
+        func assertOther(
+            _ decision: ChatCellChrome,
+            name: String,
+            message: String,
+            author: String
+        ) {
+            XCTAssertTrue(decision.appliesChrome)
+            XCTAssertFalse(decision.isOwnMessage)
+            XCTAssertEqual(decision.nameText, name as String?)
+            XCTAssertEqual(decision.messageText, message)
+            XCTAssertEqual(decision.authorId, author)
+            XCTAssertEqual(decision.imageUserId, author)
+            XCTAssertEqual(decision.nameAlignment, NSTextAlignment.right)
+            XCTAssertEqual(decision.messageAlignment, NSTextAlignment.right)
+            assertGray(decision.bubbleColor)
+            XCTAssertEqual(decision.messageColor, UIColor.darkGray)
+            XCTAssertNotEqual(decision.messageColor, UIColor.white)
+            XCTAssertFalse(decision.showsLeftImage)
+            XCTAssertTrue(decision.showsRightImage)
+            XCTAssertEqual(decision.holderOriginX, CGFloat(182))
+            XCTAssertNotEqual(decision.holderOriginX, CGFloat(121))
+            assertIdle(decision)
+        }
+
+        let absent = chrome(nil, "", "Ada", "You")
+        assertIdle(absent)
+        XCTAssertFalse(absent.appliesChrome)
+        XCTAssertFalse(absent.isOwnMessage)
+        XCTAssertNil(absent.nameText)
+        XCTAssertNotEqual(absent.nameText, "You" as String?)
+        XCTAssertNotEqual(absent.nameText, "Ada" as String?)
+        XCTAssertEqual(absent.messageText, "")
+        XCTAssertEqual(absent.authorId, "")
+        XCTAssertEqual(absent.imageUserId, "")
+        XCTAssertFalse(absent.showsLeftImage)
+        XCTAssertFalse(absent.showsRightImage)
+        XCTAssertEqual(absent.holderOriginX, CGFloat(0))
+        XCTAssertNotEqual(absent.holderOriginX, CGFloat(121))
+        XCTAssertNotEqual(absent.holderOriginX, CGFloat(182))
+        XCTAssertEqual(absent.bubbleColor, UIColor.clear)
+        XCTAssertNotEqual(absent.bubbleColor, HulaConstants.appMainColor)
+        XCTAssertEqual(absent.messageColor, UIColor.clear)
+        XCTAssertNotEqual(absent.messageColor, UIColor.white)
+        XCTAssertNotEqual(absent.messageColor, UIColor.darkGray)
+        XCTAssertNotEqual(absent.isOwnMessage, ProductIdentityPolicy.identifiersMatch(nil, ""))
+
+        let nilViewer = chrome(comment(" hello ", nil), nil, "Ada", "You")
+        assertOther(nilViewer, name: "You", message: " hello ", author: "")
+        XCTAssertNotEqual(nilViewer.nameText, "Ada" as String?)
+        XCTAssertNotEqual(nilViewer.messageText, "hello")
+        XCTAssertNotEqual(nilViewer.messageText, "")
+        XCTAssertFalse(nilViewer.isOwnMessage)
+        XCTAssertNotEqual(nilViewer.isOwnMessage, ProductIdentityPolicy.identifiersMatch(nil, ""))
+
+        let emptyViewer = chrome(comment(nil, nil), "", "Ada")
+        assertOwn(emptyViewer, name: "Ada", message: "", author: "")
+        XCTAssertNotEqual(emptyViewer.nameText, "You" as String?)
+
+        let spaced = chrome(comment(" ", " "), " ", " ")
+        assertOwn(spaced, name: " ", message: " ", author: " ")
+        XCTAssertNotEqual(spaced.nameText, "" as String?)
+        XCTAssertNotEqual(spaced.messageText, "")
+        XCTAssertNotEqual(spaced.authorId, "")
+        XCTAssertNotEqual(spaced.imageUserId, "")
+        let spacedOther = chrome(comment(" ", " "), "", "Ada")
+        assertOther(spacedOther, name: "You", message: " ", author: " ")
+        XCTAssertNotEqual(spacedOther.authorId, "")
+        XCTAssertNotEqual(spacedOther.isOwnMessage, spaced.isOwnMessage)
+
+        let bike = chrome(comment("hello", " bike "), " bike ", "Nick")
+        assertOwn(bike, name: "Nick", message: "hello", author: " bike ")
+        XCTAssertNotEqual(bike.authorId, "bike")
+        XCTAssertNotEqual(bike.imageUserId, "bike")
+        XCTAssertFalse(bike.imageUserId.contains("%"))
+        let bikeOther = chrome(comment("hello", " bike "), "bike", "Nick")
+        assertOther(bikeOther, name: "You", message: "hello", author: " bike ")
+        XCTAssertNotEqual(bikeOther.authorId, "bike")
+        if let bikeURL = CommonUtils.userImageURL(
+            apiBase: HulaConstants.apiURL,
+            userId: " bike "
+        ) {
+            XCTAssertNotEqual(bikeOther.imageUserId, bikeURL)
+            XCTAssertNotEqual(bike.imageUserId, bikeURL)
+        }
+
+        let amp = chrome(comment("m", "a&b"), "a&b", "N")
+        assertOwn(amp, name: "N", message: "m", author: "a&b")
+        XCTAssertFalse(amp.imageUserId.contains("%26"))
+        XCTAssertNotEqual(amp.imageUserId, "a%26b")
+        XCTAssertNotEqual(amp.authorId, "ab")
+
+        let lower = chrome(comment("m", "p1"), "P1", "N")
+        assertOther(lower, name: "You", message: "m", author: "p1")
+        let upper = chrome(comment("m", "P1"), "P1", "N")
+        assertOwn(upper, name: "N", message: "m", author: "P1")
+        XCTAssertNotEqual(lower.isOwnMessage, upper.isOwnMessage)
+        XCTAssertNotEqual(lower.holderOriginX, upper.holderOriginX)
+
+        let numberMessage = chrome(comment(NSNumber(value: 0), "me"), "me", "N")
+        assertOwn(numberMessage, name: "N", message: "", author: "me")
+        XCTAssertNotEqual(numberMessage.messageText, "0")
+        let zeroString = chrome(comment("0", "0"), "0", "N")
+        assertOwn(zeroString, name: "N", message: "0", author: "0")
+        let zeroNumber = chrome(comment("m", NSNumber(value: 0)), "0", "N")
+        assertOther(zeroNumber, name: "You", message: "m", author: "")
+        XCTAssertNotEqual(zeroNumber.authorId, "0")
+        XCTAssertNotEqual(zeroNumber.isOwnMessage, zeroString.isOwnMessage)
+        let boolAuthor = chrome(comment("m", true), "true", "N")
+        assertOther(boolAuthor, name: "You", message: "m", author: "")
+        XCTAssertNotEqual(boolAuthor.authorId, "true")
+        let falseAuthor = chrome(comment("m", false), "", "N")
+        assertOwn(falseAuthor, name: "N", message: "m", author: "")
+        let nulls = chrome(comment(NSNull(), NSNull()), "", nil)
+        assertOwn(nulls, name: nil, message: "", author: "")
+        XCTAssertNil(nulls.nameText)
+        XCTAssertNotEqual(nulls.nameText, "" as String?)
+        XCTAssertNotEqual(nulls.nameText, "You" as String?)
+        let arrayMessage = chrome(comment(NSArray(object: "hi"), "me"), "me", "N")
+        assertOwn(arrayMessage, name: "N", message: "", author: "me")
+        XCTAssertNotEqual(arrayMessage.messageText, "hi")
+        let dictMessage = chrome(comment(["message": "hi"] as NSDictionary, "me"), "me", "N")
+        assertOwn(dictMessage, name: "N", message: "", author: "me")
+        XCTAssertNotEqual(dictMessage.messageText, "hi")
+        let newline = chrome(comment("\n", "me"), "me", "N")
+        assertOwn(newline, name: "N", message: "\n", author: "me")
+        XCTAssertNotEqual(newline.messageText, "")
+        let tab = chrome(comment("\t", "\t"), "\t", "\t")
+        assertOwn(tab, name: "\t", message: "\t", author: "\t")
+        XCTAssertNotEqual(tab.authorId, "")
+
+        let nilNick = chrome(comment("hi", "me"), "me", nil, "You")
+        assertOwn(nilNick, name: nil, message: "hi", author: "me")
+        XCTAssertNil(nilNick.nameText)
+        XCTAssertNotEqual(nilNick.nameText, "You" as String?)
+        XCTAssertNotEqual(nilNick.nameText, "" as String?)
+        let spaceNick = chrome(comment("hi", "me"), "me", " ")
+        assertOwn(spaceNick, name: " ", message: "hi", author: "me")
+        XCTAssertNotEqual(spaceNick.nameText, "" as String?)
+        XCTAssertNotEqual(spaceNick.nameText, "You" as String?)
+
+        let peer = chrome(comment(" hi ", "peer"), "me", "Ada", "You")
+        assertOther(peer, name: "You", message: " hi ", author: "peer")
+        XCTAssertNotEqual(peer.nameText, "Ada" as String?)
+        XCTAssertNotEqual(peer.nameText, "peer" as String?)
+        XCTAssertNotEqual(peer.messageText, "hi")
+        XCTAssertFalse(peer.looksUpPeerNick)
+        let customYou = chrome(comment("x", "peer"), "me", "Ada", " Tú ")
+        assertOther(customYou, name: " Tú ", message: "x", author: "peer")
+        XCTAssertNotEqual(customYou.nameText, "Tú" as String?)
+        XCTAssertNotEqual(customYou.nameText, "Ada" as String?)
+        XCTAssertNotEqual(customYou.nameText, "You" as String?)
+
+        let emptyDict = chrome(NSDictionary(), "me", "Ada")
+        assertOther(emptyDict, name: "You", message: "", author: "")
+        XCTAssertTrue(emptyDict.appliesChrome)
+        XCTAssertNotEqual(emptyDict.appliesChrome, absent.appliesChrome)
+
+        let long = String(repeating: Character("a"), count: 301)
+        let longChrome = chrome(comment(long, "me"), "me", "Ada")
+        assertOwn(longChrome, name: "Ada", message: long, author: "me")
+        XCTAssertEqual(longChrome.messageText.characters.count, 301)
+        XCTAssertFalse(longChrome.posts)
+
+        let hour10 = "2026-11-28T10:02:00.000Z"
+        let groupedMessage = NSMutableDictionary()
+        groupedMessage.setValue(hour10, forKey: "date")
+        groupedMessage.setValue("keep", forKey: "message")
+        groupedMessage.setValue("me", forKey: "user_id")
+        let grouped = ChatViewController.chatHourSections(chat: [groupedMessage])
+        XCTAssertEqual(grouped.sectionKeys, ["2026-11-28T10"])
+        XCTAssertFalse(grouped.usesHeaderTitle)
+        let rowChrome = chrome(groupedMessage, "me", "Ada")
+        assertOwn(rowChrome, name: "Ada", message: "keep", author: "me")
+        XCTAssertFalse(rowChrome.groupsHours)
+        XCTAssertFalse(rowChrome.usesHeaderTitle)
+        XCTAssertFalse(rowChrome.changesRowHeight)
+        XCTAssertEqual(grouped.sectionKeys, ["2026-11-28T10"])
+        let header = ChatViewController.chatSectionHeaderTitle(
+            sectionKeys: grouped.sectionKeys,
+            section: 0,
+            sortedChat: grouped.sortedChat,
+            relativeLabel: { date in
+                return ChatViewController.chatHeaderRelativeLabel(fromISO: date)
+            }
+        )
+        XCTAssertEqual(header.sectionKey, "2026-11-28T10")
+        XCTAssertNotEqual(rowChrome.nameText, header.title as String?)
+        XCTAssertNotEqual(rowChrome.nameText, header.sectionKey as String?)
+        XCTAssertEqual(rowChrome.nameText, "Ada" as String?)
+        XCTAssertFalse(header.readsLastComment)
+        XCTAssertFalse(rowChrome.dismissesChat)
+        XCTAssertNotEqual(header.dismissesChat, true)
+
+        let close = ChatViewController.chatCloseDismiss(
+            tradeId: " bike ",
+            draft: " hello ",
+            httpOk: true,
+            json: NSDictionary()
+        )
+        XCTAssertTrue(close.dismissesChat)
+        XCTAssertTrue(close.reloadsTrades)
+        XCTAssertFalse(close.posts)
+        XCTAssertEqual(close.tradeId, " bike ")
+        XCTAssertNotEqual(close.tradeId, "bike")
+        XCTAssertNotEqual(close.dismissesChat, rowChrome.dismissesChat)
+        XCTAssertNotEqual(close.reloadsTrades, rowChrome.reloadsTrades)
+
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.portrait))
+        XCTAssertNil(HLSwappViewController.chatSegueBadgeHide(
+            resolvedTrade: nil,
+            storedPeerId: " bike "
+        ).hidesCurrentChatBadge)
+        XCTAssertFalse(TradeTurnPolicy.showsWaitingForReply(
+            turnUserId: "peer",
+            viewerId: "me",
+            waitingTurnEnabled: false
+        ))
+        XCTAssertFalse(TradeTurnPolicy.shouldBlockOffer(
+            turnUserId: "peer",
+            viewerId: "me",
+            buttonTag: 1,
+            productsReceivedTag: productsReceivedTag,
+            turnGateEnabled: false
+        ))
+    }
+
     private func nickJSON(_ raw: String) -> Any? {
         guard let data = raw.data(using: String.Encoding.utf8) else {
             return nil
