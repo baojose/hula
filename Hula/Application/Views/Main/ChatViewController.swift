@@ -693,24 +693,92 @@ extension ChatViewController: UITableViewDelegate, UITableViewDataSource{
         
         return view
     }
+    /// Row height for one chat comment. A missing comment returns `100`
+    /// and does not measure. A present comment, including one whose
+    /// message is missing or not a string, returns `messageRowHeight`
+    /// for the raw `message` object. Width and font come from the
+    /// dequeued cell at the call site. Do not hardcode them. Do not
+    /// return `100` for a present comment. Do not trim. `" "`, `"\n"`,
+    /// `"\t"`, and `"0"` stay strings. A number, bool, `NSNull`, array,
+    /// or dictionary is not a string. The `as! ChatTableViewCell` cast
+    /// stays in `heightForRowAt`. Do not fold this into `chatCellChrome`
+    /// (`changesRowHeight` stays false), `chatHourSections`, or
+    /// `chatSectionHeaderTitle`. `layoutHeight` stays extra `30` and
+    /// scale `1.3`. This step does not change cell chrome, group hours,
+    /// dismiss, post, reload trades, filter dates, replace the polled
+    /// chat, or unwrap JSON.
+    class func chatRowHeight(
+        comment: NSDictionary?,
+        width: CGFloat,
+        font: UIFont?
+    ) -> ChatRowHeight {
+        func decision(
+            measuresMessage: Bool,
+            usesFallbackHeight: Bool,
+            height: CGFloat,
+            measuredText: String?,
+            usesCellMetrics: Bool
+        ) -> ChatRowHeight {
+            return ChatRowHeight(
+                measuresMessage: measuresMessage,
+                usesFallbackHeight: usesFallbackHeight,
+                height: height,
+                width: width,
+                measuredText: measuredText,
+                usesCellMetrics: usesCellMetrics,
+                hardcodesWidth: false,
+                hardcodesFont: false,
+                returnsFallbackForPresentComment: false,
+                movesCellCast: false,
+                changesCellChrome: false,
+                groupsHours: false,
+                usesHeaderTitle: false,
+                trimsMessage: false,
+                usesIdentifiersMatch: false,
+                dismissesChat: false,
+                posts: false,
+                reloadsTrades: false,
+                filtersDates: false,
+                replacesChat: false,
+                unwrapsJSON: false
+            )
+        }
+        guard let comment = comment else {
+            return decision(
+                measuresMessage: false,
+                usesFallbackHeight: true,
+                height: 100.0,
+                measuredText: nil,
+                usesCellMetrics: false
+            )
+        }
+        let raw = comment.object(forKey: "message")
+        return decision(
+            measuresMessage: true,
+            usesFallbackHeight: false,
+            height: ChatViewController.messageRowHeight(width: width, font: font, message: raw),
+            measuredText: raw as? String,
+            usesCellMetrics: true
+        )
+    }
+
     func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat{
         let cell = tableView.dequeueReusableCell(withIdentifier: "chatCell") as! ChatTableViewCell
-        
-        if let data = ChatViewController.comment(
+        let data = ChatViewController.comment(
             in: sortedChat,
             sectionKeys: sectionKeys,
             section: indexPath.section,
             row: indexPath.row
-        ) {
-            
-            let h = ChatViewController.messageRowHeight(
+        )
+        if let data = data {
+            return ChatViewController.chatRowHeight(
+                comment: data,
                 width: cell.messageText.frame.width,
-                font: cell.messageText.font,
-                message: data.object(forKey: "message")
-            )
-            return h
+                font: cell.messageText.font
+            ).height
         }
-        return 100.0
+        // Missing comment: do not read the cell label. Width and font are unused.
+        return ChatViewController.chatRowHeight(comment: nil, width: 0, font: nil).height
     }
 
     /// Bubble chrome for one chat row. A missing comment applies nothing.
@@ -1029,6 +1097,40 @@ struct ChatCellChrome {
     let changesRowHeight: Bool
     let groupsHours: Bool
     let usesHeaderTitle: Bool
+    let dismissesChat: Bool
+    let posts: Bool
+    let reloadsTrades: Bool
+    let filtersDates: Bool
+    let replacesChat: Bool
+    let unwrapsJSON: Bool
+}
+
+/// Chat row height. A missing comment uses the fallback `100` and does
+/// not measure. A present comment measures the raw message with the
+/// passed width and font via `messageRowHeight` (extra 30, scale 1.3).
+/// A missing or non-string message still measures; it does not return
+/// `100`. `hardcodesWidth`, `hardcodesFont`,
+/// `returnsFallbackForPresentComment`, `movesCellCast`,
+/// `changesCellChrome`, `groupsHours`, `usesHeaderTitle`,
+/// `trimsMessage`, `usesIdentifiersMatch`, `dismissesChat`, `posts`,
+/// `reloadsTrades`, `filtersDates`, `replacesChat`, and `unwrapsJSON`
+/// stay false. Do not fold this into `chatCellChrome`.
+struct ChatRowHeight {
+    let measuresMessage: Bool
+    let usesFallbackHeight: Bool
+    let height: CGFloat
+    let width: CGFloat
+    let measuredText: String?
+    let usesCellMetrics: Bool
+    let hardcodesWidth: Bool
+    let hardcodesFont: Bool
+    let returnsFallbackForPresentComment: Bool
+    let movesCellCast: Bool
+    let changesCellChrome: Bool
+    let groupsHours: Bool
+    let usesHeaderTitle: Bool
+    let trimsMessage: Bool
+    let usesIdentifiersMatch: Bool
     let dismissesChat: Bool
     let posts: Bool
     let reloadsTrades: Bool
