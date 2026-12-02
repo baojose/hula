@@ -21377,6 +21377,488 @@ class HulaTests: XCTestCase {
         ))
     }
 
+    func testChatSectionHeaderChromeKeepsFrameColorAndTitle() {
+        let productsReceivedTag = 90441
+        XCTAssertTrue(ProductIdentityPolicy.identifiersMatch(nil, ""))
+        XCTAssertFalse(TradeTurnPolicy.idsMatch(nil, ""))
+        XCTAssertNotEqual(
+            TradeTurnPolicy.idsMatch(nil, ""),
+            ProductIdentityPolicy.identifiersMatch(nil, "")
+        )
+        XCTAssertEqual(ChatViewController.chatSectionHeaderHeight(), CGFloat(25))
+        XCTAssertNotEqual(ChatViewController.chatSectionHeaderHeight(), CGFloat(23))
+        XCTAssertNotEqual(ChatViewController.chatSectionHeaderHeight(), CGFloat(100))
+
+        func row(_ date: Any?, _ message: String) -> NSDictionary {
+            let item = NSMutableDictionary()
+            if let date = date {
+                item.setValue(date, forKey: "date")
+            }
+            item.setValue(message, forKey: "message")
+            return item
+        }
+        func stored(_ pairs: [(String, Any)]) -> NSMutableDictionary {
+            let sorted = NSMutableDictionary()
+            for pair in pairs {
+                sorted.setValue(pair.1, forKey: pair.0)
+            }
+            return sorted
+        }
+        func stub(_ date: String?) -> String {
+            if date == "first" {
+                return "FIRST"
+            }
+            if date == "last" {
+                return "LAST"
+            }
+            if date == " " {
+                return "spaced-date"
+            }
+            if date == "\n" {
+                return "newline-date"
+            }
+            if date == "\t" {
+                return "tab-date"
+            }
+            if date == "0" {
+                return "zero"
+            }
+            if date == "space-label" {
+                return " "
+            }
+            let spaces = String(repeating: Character(" "), count: 13)
+            if date == spaces {
+                return "kept-spaces"
+            }
+            return ""
+        }
+        func chrome(
+            _ width: CGFloat,
+            _ keys: [String],
+            _ section: Int,
+            _ chat: NSDictionary,
+            _ label: (String?) -> String
+        ) -> ChatSectionHeaderChrome {
+            return ChatViewController.chatSectionHeaderChrome(
+                width: width,
+                sectionKeys: keys,
+                section: section,
+                sortedChat: chat,
+                relativeLabel: label
+            )
+        }
+        func titleOf(
+            _ keys: [String],
+            _ section: Int,
+            _ chat: NSDictionary,
+            _ label: (String?) -> String
+        ) -> ChatSectionHeaderTitle {
+            return ChatViewController.chatSectionHeaderTitle(
+                sectionKeys: keys,
+                section: section,
+                sortedChat: chat,
+                relativeLabel: label
+            )
+        }
+        func assertFrame(
+            _ frame: CGRect,
+            _ x: CGFloat,
+            _ y: CGFloat,
+            _ width: CGFloat,
+            _ height: CGFloat
+        ) {
+            XCTAssertEqual(frame.origin.x, x)
+            XCTAssertEqual(frame.origin.y, y)
+            XCTAssertEqual(frame.size.width, width)
+            XCTAssertEqual(frame.size.height, height)
+        }
+        func assertGray(_ color: UIColor) {
+            var red: CGFloat = 0
+            var green: CGFloat = 0
+            var blue: CGFloat = 0
+            var alpha: CGFloat = 0
+            XCTAssertTrue(color.getRed(&red, green: &green, blue: &blue, alpha: &alpha))
+            XCTAssertEqual(Double(red), 70.0/255.0, accuracy: 0.001)
+            XCTAssertEqual(Double(green), 70.0/255.0, accuracy: 0.001)
+            XCTAssertEqual(Double(blue), 70.0/255.0, accuracy: 0.001)
+            XCTAssertEqual(Double(alpha), 1.0, accuracy: 0.001)
+            XCTAssertNotEqual(color, UIColor.white)
+            XCTAssertNotEqual(color, UIColor.darkGray)
+            XCTAssertNotEqual(color, HulaConstants.appMainColor)
+            XCTAssertNotEqual(color, UIColor(red: 0.9, green: 0.9, blue: 0.9, alpha: 1))
+        }
+        func assertClear(_ color: UIColor) {
+            var red: CGFloat = 0
+            var green: CGFloat = 0
+            var blue: CGFloat = 0
+            var alpha: CGFloat = 0
+            XCTAssertTrue(color.getRed(&red, green: &green, blue: &blue, alpha: &alpha))
+            XCTAssertEqual(Double(red), 0.0, accuracy: 0.001)
+            XCTAssertEqual(Double(green), 0.0, accuracy: 0.001)
+            XCTAssertEqual(Double(blue), 0.0, accuracy: 0.001)
+            XCTAssertEqual(Double(alpha), 0.0, accuracy: 0.001)
+            XCTAssertNotEqual(color, UIColor.white)
+            XCTAssertNotEqual(color, HulaConstants.appMainColor)
+        }
+        func assertChrome(
+            _ decision: ChatSectionHeaderChrome,
+            width: CGFloat,
+            key: String,
+            title: String
+        ) {
+            XCTAssertEqual(decision.headerHeight, ChatViewController.chatSectionHeaderHeight())
+            XCTAssertEqual(decision.headerHeight, CGFloat(25))
+            assertFrame(decision.headerFrame, 0, 0, width, 25)
+            assertFrame(decision.labelFrame, 20, 1, width, 23)
+            XCTAssertEqual(decision.labelFrame.size.width, decision.headerFrame.size.width)
+            XCTAssertNotEqual(decision.labelFrame.size.width, width - CGFloat(20))
+            XCTAssertNotEqual(decision.labelFrame.origin.x, CGFloat(0))
+            XCTAssertNotEqual(decision.headerFrame.origin.x, CGFloat(20))
+            XCTAssertNotEqual(decision.labelFrame.size.height, decision.headerHeight)
+            XCTAssertFalse(decision.skipsMissingSection)
+            XCTAssertTrue(decision.usesSectionHeaderTitle)
+            XCTAssertFalse(decision.hardcodesWidth)
+            XCTAssertFalse(decision.hardcodesFont)
+            XCTAssertFalse(decision.hardcodesTitle)
+            XCTAssertFalse(decision.changesTitleRules)
+            XCTAssertFalse(decision.changesRowHeight)
+            XCTAssertFalse(decision.changesCellChrome)
+            XCTAssertFalse(decision.groupsHours)
+            XCTAssertFalse(decision.readsLastComment)
+            XCTAssertFalse(decision.trimsKey)
+            XCTAssertFalse(decision.usesIdentifiersMatch)
+            XCTAssertFalse(decision.dismissesChat)
+            XCTAssertFalse(decision.posts)
+            XCTAssertFalse(decision.reloadsTrades)
+            XCTAssertFalse(decision.filtersDates)
+            XCTAssertFalse(decision.replacesChat)
+            XCTAssertFalse(decision.unwrapsJSON)
+            assertGray(decision.textColor)
+            assertClear(decision.backgroundColor)
+            XCTAssertNotEqual(decision.textColor, decision.backgroundColor)
+            XCTAssertEqual(decision.font, ChatViewController.sectionHeaderFont())
+            XCTAssertEqual(
+                decision.font,
+                CatalogFontPolicy.font(named: "HelveticaNeue", size: 12)
+            )
+            XCTAssertEqual(decision.font.pointSize, CGFloat(12))
+            XCTAssertNotEqual(
+                decision.font,
+                CatalogFontPolicy.font(named: "Helvetica Neue", size: 13)
+            )
+            XCTAssertNotEqual(
+                decision.font,
+                UIFont.systemFont(ofSize: LabelMetricsPolicy.defaultFontSize)
+            )
+            XCTAssertEqual(decision.textAlignment, NSTextAlignment.center)
+            XCTAssertNotEqual(decision.textAlignment, NSTextAlignment.left)
+            XCTAssertNotEqual(decision.textAlignment, NSTextAlignment.right)
+            XCTAssertEqual(decision.sectionKey, key)
+            XCTAssertEqual(decision.title, title)
+        }
+
+        let emptyChat = NSMutableDictionary()
+        var labelCalls = 0
+        let missing = chrome(180, [], 0, emptyChat, { date in
+            labelCalls += 1
+            return stub(date)
+        })
+        assertChrome(missing, width: 180, key: "", title: "")
+        XCTAssertEqual(labelCalls, 0)
+        let pastEnd = chrome(24, ["hour"], 1, emptyChat, { date in
+            labelCalls += 1
+            return stub(date)
+        })
+        assertChrome(pastEnd, width: 24, key: "", title: "")
+        let negative = chrome(420, ["hour"], -1, emptyChat, { date in
+            labelCalls += 1
+            return stub(date)
+        })
+        assertChrome(negative, width: 420, key: "", title: "")
+        let huge = chrome(0, ["hour"], Int.max, emptyChat, { date in
+            labelCalls += 1
+            return stub(date)
+        })
+        assertChrome(huge, width: 0, key: "", title: "")
+        XCTAssertEqual(labelCalls, 0)
+        XCTAssertEqual(missing.headerHeight, huge.headerHeight)
+        XCTAssertNotEqual(missing.headerFrame.size.width, huge.headerFrame.size.width)
+        XCTAssertNotEqual(pastEnd.labelFrame.size.width, negative.labelFrame.size.width)
+
+        let rawKey = " 2026-11-28T10 "
+        let padded = chrome(24, [rawKey], 0, emptyChat, { date in
+            labelCalls += 1
+            return stub(date)
+        })
+        assertChrome(padded, width: 24, key: rawKey, title: rawKey)
+        XCTAssertEqual(labelCalls, 0)
+        XCTAssertNotEqual(padded.sectionKey, "2026-11-28T10")
+        XCTAssertNotEqual(padded.title, "2026-11-28T10")
+        XCTAssertEqual(CommonUtils.chatDateSectionKey(rawKey), " 2026-11-28T1")
+        XCTAssertNotEqual(padded.title, " 2026-11-28T1")
+        let narrowInset = padded.labelFrame.size.width
+        XCTAssertEqual(narrowInset, CGFloat(24))
+        XCTAssertNotEqual(narrowInset, CGFloat(4))
+
+        let zeroWidth = chrome(-3, [rawKey], 0, emptyChat, stub)
+        assertChrome(zeroWidth, width: -3, key: rawKey, title: rawKey)
+        XCTAssertEqual(zeroWidth.labelFrame.size.width, CGFloat(-3))
+        XCTAssertNotEqual(zeroWidth.labelFrame.size.width, CGFloat(0))
+        XCTAssertEqual(zeroWidth.headerHeight, padded.headerHeight)
+
+        let emptyRows = stored([(rawKey, [NSDictionary]())])
+        let emptyDecision = chrome(180, [rawKey], 0, emptyRows, { date in
+            labelCalls += 1
+            return stub(date)
+        })
+        assertChrome(emptyDecision, width: 180, key: rawKey, title: rawKey)
+        XCTAssertEqual(labelCalls, 0)
+
+        let first = row("first", " hello ")
+        let last = row("last", "newer")
+        let chat = stored([(rawKey, [first, last])])
+        var seen = [String?]()
+        let replaced = chrome(420, [rawKey], 0, chat, { date in
+            seen.append(date)
+            labelCalls += 1
+            return stub(date)
+        })
+        let replacedTitle = titleOf([rawKey], 0, chat, stub)
+        assertChrome(replaced, width: 420, key: rawKey, title: "FIRST")
+        XCTAssertEqual(replaced.title, titleOf([rawKey], 0, chat, stub).title)
+        XCTAssertEqual(replaced.sectionKey, titleOf([rawKey], 0, chat, stub).sectionKey)
+        XCTAssertNotEqual(replaced.title, rawKey)
+        XCTAssertNotEqual(replaced.title, "LAST")
+        XCTAssertNotEqual(replaced.title, " hello ")
+        XCTAssertNotEqual(replaced.title, "hello")
+        XCTAssertEqual(seen.count, 1)
+        XCTAssertEqual(seen[0], "first")
+        XCTAssertNotEqual(seen[0], "last")
+        XCTAssertEqual(labelCalls, 1)
+        XCTAssertFalse(replacedTitle.readsLastComment)
+
+        let long = String(repeating: Character("m"), count: 301)
+        let longChat = stored([(rawKey, [row("first", long), row("last", "b")])])
+        let longChrome = chrome(8, [rawKey], 0, longChat, stub)
+        assertChrome(longChrome, width: 8, key: rawKey, title: "FIRST")
+        XCTAssertNotEqual(longChrome.title, long)
+        XCTAssertEqual(long.characters.count, 301)
+        XCTAssertFalse(longChrome.posts)
+
+        let spaceDate = chrome(
+            180,
+            ["hour"],
+            0,
+            stored([("hour", [row(" ", "a"), row("last", "b")])]),
+            stub
+        )
+        assertChrome(spaceDate, width: 180, key: "hour", title: "spaced-date")
+        XCTAssertNotEqual(spaceDate.title, " ")
+        XCTAssertNotEqual(spaceDate.title, "")
+        let newlineDate = chrome(
+            180,
+            ["hour"],
+            0,
+            stored([("hour", [row("\n", "a")])]),
+            stub
+        )
+        assertChrome(newlineDate, width: 180, key: "hour", title: "newline-date")
+        let tabDate = chrome(
+            180,
+            ["hour"],
+            0,
+            stored([("hour", [row("\t", "a")])]),
+            stub
+        )
+        assertChrome(tabDate, width: 180, key: "hour", title: "tab-date")
+        let zeroString = chrome(
+            180,
+            ["hour"],
+            0,
+            stored([("hour", [row("0", "a"), row("last", "b")])]),
+            stub
+        )
+        assertChrome(zeroString, width: 180, key: "hour", title: "zero")
+        let zeroNumber = chrome(
+            180,
+            ["hour"],
+            0,
+            stored([("hour", [row(NSNumber(value: 0), "a"), row("last", "b")])]),
+            stub
+        )
+        assertChrome(zeroNumber, width: 180, key: "hour", title: "hour")
+        XCTAssertNotEqual(zeroNumber.title, "0")
+        XCTAssertNotEqual(zeroNumber.title, zeroString.title)
+        XCTAssertNil(titleOf(["hour"], 0, stored([("hour", [row(NSNumber(value: 0), "a")])]), stub).dateText)
+        let yes = chrome(
+            180,
+            ["hour"],
+            0,
+            stored([("hour", [row(true, "a")])]),
+            stub
+        )
+        assertChrome(yes, width: 180, key: "hour", title: "hour")
+        XCTAssertNotEqual(yes.title, "true")
+        let no = chrome(
+            180,
+            ["hour"],
+            0,
+            stored([("hour", [row(false, "a")])]),
+            stub
+        )
+        assertChrome(no, width: 180, key: "hour", title: "hour")
+        XCTAssertNotEqual(no.title, "false")
+        let nullDate = chrome(
+            180,
+            ["hour"],
+            0,
+            stored([("hour", [row(NSNull(), "a"), row("last", "b")])]),
+            stub
+        )
+        assertChrome(nullDate, width: 180, key: "hour", title: "hour")
+        let missingDate = chrome(
+            180,
+            ["hour"],
+            0,
+            stored([("hour", [row(nil, " hello "), row("last", "b")])]),
+            stub
+        )
+        assertChrome(missingDate, width: 180, key: "hour", title: "hour")
+        XCTAssertNotEqual(missingDate.title, " hello ")
+        XCTAssertNotEqual(missingDate.title, "hello")
+        let arrayDate = chrome(
+            180,
+            ["hour"],
+            0,
+            stored([("hour", [row(NSArray(object: "first"), "a")])]),
+            stub
+        )
+        assertChrome(arrayDate, width: 180, key: "hour", title: "hour")
+        XCTAssertNotEqual(arrayDate.title, "first")
+        XCTAssertNotEqual(arrayDate.title, "FIRST")
+        let dictDate = chrome(
+            180,
+            ["hour"],
+            0,
+            stored([("hour", [row(["date": "first"] as NSDictionary, "a")])]),
+            stub
+        )
+        assertChrome(dictDate, width: 180, key: "hour", title: "hour")
+        XCTAssertNotEqual(dictDate.title, "FIRST")
+
+        let spaceLabel = chrome(
+            180,
+            ["hour"],
+            0,
+            stored([("hour", [row("space-label", "a")])]),
+            stub
+        )
+        assertChrome(spaceLabel, width: 180, key: "hour", title: " ")
+        XCTAssertNotEqual(spaceLabel.title, "")
+        XCTAssertNotEqual(spaceLabel.title, "hour")
+
+        let spaces = String(repeating: Character(" "), count: 13)
+        var spaceSeen = [String?]()
+        let blankDate = chrome(40, ["hour"], 0, stored([("hour", [row(spaces, "a")])]), { date in
+            spaceSeen.append(date)
+            return stub(date)
+        })
+        assertChrome(blankDate, width: 40, key: "hour", title: "kept-spaces")
+        XCTAssertEqual(spaceSeen.count, 1)
+        XCTAssertEqual(spaceSeen[0], spaces)
+        XCTAssertNil(CommonUtils.nonEmptyTrimmed(spaces))
+        XCTAssertNotEqual(blankDate.title, "")
+        XCTAssertNotEqual(blankDate.title, spaces)
+
+        let oldISO = "2020-01-01T00:00:00.000Z"
+        let oldKey = CommonUtils.chatDateSectionKey(oldISO) ?? ""
+        XCTAssertEqual(oldKey, "2020-01-01T00")
+        let oldLabel = ChatViewController.chatHeaderRelativeLabel(fromISO: oldISO)
+        XCTAssertFalse(oldLabel.isEmpty)
+        XCTAssertNotEqual(oldLabel, oldKey)
+        let oldMessage = NSMutableDictionary()
+        oldMessage.setValue(oldISO, forKey: "date")
+        oldMessage.setValue("keep", forKey: "message")
+        oldMessage.setValue("me", forKey: "user_id")
+        let grouped = ChatViewController.chatHourSections(chat: [oldMessage])
+        XCTAssertEqual(grouped.sectionKeys, [oldKey])
+        XCTAssertFalse(grouped.usesHeaderTitle)
+        let live = chrome(180, grouped.sectionKeys, 0, grouped.sortedChat, { date in
+            return ChatViewController.chatHeaderRelativeLabel(fromISO: date)
+        })
+        let liveTitle = titleOf(grouped.sectionKeys, 0, grouped.sortedChat, { date in
+            return ChatViewController.chatHeaderRelativeLabel(fromISO: date)
+        })
+        assertChrome(live, width: 180, key: oldKey, title: liveTitle.title)
+        XCTAssertEqual(live.title, oldLabel)
+        XCTAssertEqual(live.sectionKey, oldKey)
+        XCTAssertNotEqual(live.title, "keep")
+        XCTAssertNotEqual(live.title, oldISO)
+        XCTAssertFalse(live.groupsHours)
+        XCTAssertFalse(liveTitle.readsLastComment)
+        XCTAssertFalse(liveTitle.trimsKey)
+        XCTAssertEqual(grouped.sectionKeys, [oldKey])
+
+        let small = UIFont.systemFont(ofSize: 12)
+        let measured = ChatViewController.chatRowHeight(
+            comment: oldMessage,
+            width: 180,
+            font: small
+        )
+        XCTAssertEqual(measured.measuredText, "keep")
+        XCTAssertFalse(measured.usesHeaderTitle)
+        XCTAssertNotEqual(measured.measuredText, live.title as String?)
+        XCTAssertNotEqual(live.changesRowHeight, measured.measuresMessage)
+        XCTAssertFalse(live.changesRowHeight)
+
+        let cell = ChatViewController.chatCellChrome(
+            comment: oldMessage,
+            viewerId: "me",
+            userNick: "Ada",
+            youLabel: "You"
+        )
+        XCTAssertFalse(cell.usesHeaderTitle)
+        XCTAssertFalse(cell.changesRowHeight)
+        XCTAssertEqual(cell.holderOriginX, CGFloat(121))
+        XCTAssertEqual(cell.nameText, "Ada" as String?)
+        XCTAssertNotEqual(cell.nameText, live.title as String?)
+        XCTAssertFalse(live.changesCellChrome)
+        XCTAssertNotEqual(live.textAlignment, cell.nameAlignment)
+
+        let close = ChatViewController.chatCloseDismiss(
+            tradeId: " bike ",
+            draft: " hello ",
+            httpOk: true,
+            json: NSDictionary()
+        )
+        XCTAssertTrue(close.dismissesChat)
+        XCTAssertTrue(close.reloadsTrades)
+        XCTAssertFalse(close.posts)
+        XCTAssertEqual(close.tradeId, " bike ")
+        XCTAssertNotEqual(close.tradeId, "bike")
+        XCTAssertNotEqual(close.dismissesChat, live.dismissesChat)
+        XCTAssertNotEqual(close.reloadsTrades, live.reloadsTrades)
+        XCTAssertFalse(live.posts)
+
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.portrait))
+        XCTAssertNil(HLSwappViewController.chatSegueBadgeHide(
+            resolvedTrade: nil,
+            storedPeerId: " bike "
+        ).hidesCurrentChatBadge)
+        XCTAssertFalse(TradeTurnPolicy.showsWaitingForReply(
+            turnUserId: "peer",
+            viewerId: "me",
+            waitingTurnEnabled: false
+        ))
+        XCTAssertFalse(TradeTurnPolicy.shouldBlockOffer(
+            turnUserId: "peer",
+            viewerId: "me",
+            buttonTag: 1,
+            productsReceivedTag: productsReceivedTag,
+            turnGateEnabled: false
+        ))
+    }
+
     private func nickJSON(_ raw: String) -> Any? {
         guard let data = raw.data(using: String.Encoding.utf8) else {
             return nil
