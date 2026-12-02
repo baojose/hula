@@ -668,18 +668,75 @@ extension ChatViewController: UITableViewDelegate, UITableViewDataSource{
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         return ChatViewController.comments(in: sortedChat, sectionKeys: sectionKeys, section: section)?.count ?? 0
     }
-    func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat{
+    /// Section header height. `heightForHeaderInSection` and the header
+    /// view both use this. It does not look up a title.
+    class func chatSectionHeaderHeight() -> CGFloat {
         return 25
     }
+
+    /// Header view chrome for one section. Height stays `25`. The label
+    /// frame is `(20, 1, width, 23)`: width is the table width, not
+    /// `width - 20`. Text color is gray `70/255`. Background is clear.
+    /// Font is `sectionHeaderFont()`. Alignment is center. The title and
+    /// section key come from `chatSectionHeaderTitle` for the same
+    /// arguments. Do not reimplement that title. A missing section still
+    /// shows a header. Do not fold this into `chatRowHeight`,
+    /// `chatCellChrome`, or `chatSectionHeaderTitle`. This step does not
+    /// change row height, cell chrome, hour grouping, or the title rules.
+    /// It does not trim the key, read the last comment, dismiss, post,
+    /// reload trades, filter dates, replace the polled chat, or unwrap JSON.
+    class func chatSectionHeaderChrome(
+        width: CGFloat,
+        sectionKeys: [String],
+        section: Int,
+        sortedChat: NSDictionary,
+        relativeLabel: (String?) -> String
+    ) -> ChatSectionHeaderChrome {
+        let header = chatSectionHeaderTitle(
+            sectionKeys: sectionKeys,
+            section: section,
+            sortedChat: sortedChat,
+            relativeLabel: relativeLabel
+        )
+        let height = chatSectionHeaderHeight()
+        let labelHeight: CGFloat = 23
+        return ChatSectionHeaderChrome(
+            headerHeight: height,
+            headerFrame: CGRect(x: 0, y: 0, width: width, height: height),
+            labelFrame: CGRect(x: 20, y: 1, width: width, height: labelHeight),
+            textColor: UIColor(red: 70.0/255, green: 70.0/255, blue: 70.0/255, alpha: 1.0),
+            backgroundColor: UIColor(red: 0, green: 0, blue: 0, alpha: 0),
+            font: sectionHeaderFont(),
+            title: header.title,
+            sectionKey: header.sectionKey,
+            textAlignment: .center,
+            skipsMissingSection: false,
+            usesSectionHeaderTitle: true,
+            hardcodesWidth: false,
+            hardcodesFont: false,
+            hardcodesTitle: false,
+            changesTitleRules: false,
+            changesRowHeight: false,
+            changesCellChrome: false,
+            groupsHours: false,
+            readsLastComment: false,
+            trimsKey: false,
+            usesIdentifiersMatch: false,
+            dismissesChat: false,
+            posts: false,
+            reloadsTrades: false,
+            filtersDates: false,
+            replacesChat: false,
+            unwrapsJSON: false
+        )
+    }
+
+    func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat{
+        return ChatViewController.chatSectionHeaderHeight()
+    }
     func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView?{
-        
-        let view = UIView(frame: CGRect(x: 0, y: 0, width: tableView.frame.size.width, height: 25))
-        let label = UILabel(frame: CGRect(x: 20, y:1, width: tableView.frame.size.width, height: 23))
-        label.textColor = UIColor(red: 70.0/255, green: 70.0/255, blue: 70.0/255, alpha: 1.0)
-        label.backgroundColor = UIColor(red: 0, green: 0, blue: 0, alpha: 0)
-        label.font = ChatViewController.sectionHeaderFont()
-        
-        let header = ChatViewController.chatSectionHeaderTitle(
+        let chrome = ChatViewController.chatSectionHeaderChrome(
+            width: tableView.frame.size.width,
             sectionKeys: sectionKeys,
             section: section,
             sortedChat: sortedChat,
@@ -687,10 +744,14 @@ extension ChatViewController: UITableViewDelegate, UITableViewDataSource{
                 return ChatViewController.chatHeaderRelativeLabel(fromISO: date)
             }
         )
-        label.text = header.title
-        label.textAlignment = .center
+        let view = UIView(frame: chrome.headerFrame)
+        let label = UILabel(frame: chrome.labelFrame)
+        label.textColor = chrome.textColor
+        label.backgroundColor = chrome.backgroundColor
+        label.font = chrome.font
+        label.text = chrome.title
+        label.textAlignment = chrome.textAlignment
         view.addSubview(label)
-        
         return view
     }
     /// Row height for one chat comment. A missing comment returns `100`
@@ -1130,6 +1191,48 @@ struct ChatRowHeight {
     let groupsHours: Bool
     let usesHeaderTitle: Bool
     let trimsMessage: Bool
+    let usesIdentifiersMatch: Bool
+    let dismissesChat: Bool
+    let posts: Bool
+    let reloadsTrades: Bool
+    let filtersDates: Bool
+    let replacesChat: Bool
+    let unwrapsJSON: Bool
+}
+
+/// Section header view. Height stays `25`. The label frame is
+/// `(20, 1, width, 23)` using the passed width. Text is gray `70/255`
+/// on a clear background, `sectionHeaderFont()`, and center aligned.
+/// `title` and `sectionKey` are `chatSectionHeaderTitle` for the same
+/// section. A missing section still shows the header.
+/// `skipsMissingSection`, `hardcodesWidth`, `hardcodesFont`,
+/// `hardcodesTitle`, `changesTitleRules`, `changesRowHeight`,
+/// `changesCellChrome`, `groupsHours`, `readsLastComment`, `trimsKey`,
+/// `usesIdentifiersMatch`, `dismissesChat`, `posts`, `reloadsTrades`,
+/// `filtersDates`, `replacesChat`, and `unwrapsJSON` stay false.
+/// `usesSectionHeaderTitle` stays true. Do not fold this into
+/// `chatRowHeight`, `chatCellChrome`, or `chatSectionHeaderTitle`.
+struct ChatSectionHeaderChrome {
+    let headerHeight: CGFloat
+    let headerFrame: CGRect
+    let labelFrame: CGRect
+    let textColor: UIColor
+    let backgroundColor: UIColor
+    let font: UIFont
+    let title: String
+    let sectionKey: String
+    let textAlignment: NSTextAlignment
+    let skipsMissingSection: Bool
+    let usesSectionHeaderTitle: Bool
+    let hardcodesWidth: Bool
+    let hardcodesFont: Bool
+    let hardcodesTitle: Bool
+    let changesTitleRules: Bool
+    let changesRowHeight: Bool
+    let changesCellChrome: Bool
+    let groupsHours: Bool
+    let readsLastComment: Bool
+    let trimsKey: Bool
     let usesIdentifiersMatch: Bool
     let dismissesChat: Bool
     let posts: Bool
