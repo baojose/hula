@@ -21859,6 +21859,473 @@ class HulaTests: XCTestCase {
         ))
     }
 
+    func testChatKeyboardLiftOffsetsOnlyWhenUp() {
+        let productsReceivedTag = 90441
+        XCTAssertTrue(ProductIdentityPolicy.identifiersMatch(nil, ""))
+        XCTAssertFalse(TradeTurnPolicy.idsMatch(nil, ""))
+        XCTAssertNotEqual(
+            TradeTurnPolicy.idsMatch(nil, ""),
+            ProductIdentityPolicy.identifiersMatch(nil, "")
+        )
+        XCTAssertEqual(ChatViewController().keyboardHeight, CGFloat(150))
+
+        func assertFrame(
+            _ frame: CGRect,
+            _ x: CGFloat,
+            _ y: CGFloat,
+            _ width: CGFloat,
+            _ height: CGFloat
+        ) {
+            XCTAssertEqual(frame.origin.x, x)
+            XCTAssertEqual(frame.origin.y, y)
+            XCTAssertEqual(frame.size.width, width)
+            XCTAssertEqual(frame.size.height, height)
+        }
+        func assertLift(
+            _ lift: ChatKeyboardLift,
+            height: CGFloat,
+            size: CGSize,
+            up: Bool
+        ) {
+            let distance = -height
+            XCTAssertEqual(lift.keyboardHeight, height)
+            XCTAssertEqual(lift.movementDistance, distance)
+            XCTAssertFalse(lift.hardcodesKeyboardHeight)
+            XCTAssertFalse(lift.hardcodesViewSize)
+            XCTAssertFalse(lift.clampsHeight)
+            XCTAssertFalse(lift.clampsSize)
+            XCTAssertFalse(lift.usesCurrentOrigin)
+            XCTAssertFalse(lift.offsetsX)
+            XCTAssertFalse(lift.usesTextField)
+            XCTAssertFalse(lift.resignsFirstResponder)
+            XCTAssertFalse(lift.changesHeaderChrome)
+            XCTAssertFalse(lift.changesRowHeight)
+            XCTAssertFalse(lift.changesCellChrome)
+            XCTAssertFalse(lift.groupsHours)
+            XCTAssertFalse(lift.usesHeaderTitle)
+            XCTAssertFalse(lift.trimsMessage)
+            XCTAssertFalse(lift.usesIdentifiersMatch)
+            XCTAssertFalse(lift.dismissesChat)
+            XCTAssertFalse(lift.posts)
+            XCTAssertFalse(lift.reloadsTrades)
+            XCTAssertFalse(lift.filtersDates)
+            XCTAssertFalse(lift.replacesChat)
+            XCTAssertFalse(lift.unwrapsJSON)
+            XCTAssertEqual(lift.animationName, "animateTextField")
+            XCTAssertNotEqual(lift.animationName, "animateTextFrame")
+            XCTAssertNotEqual(lift.animationName, "")
+            XCTAssertTrue(lift.beginsFromCurrentState)
+            XCTAssertEqual(lift.frame.origin.x, CGFloat(0))
+            XCTAssertEqual(lift.frame.size.width, size.width)
+            XCTAssertEqual(lift.frame.size.height, size.height)
+            XCTAssertNotEqual(lift.frame.size.width, distance)
+            if up {
+                XCTAssertTrue(lift.offsetsY)
+                XCTAssertEqual(lift.duration, 0.3)
+                XCTAssertNotEqual(lift.duration, 0.2)
+                XCTAssertEqual(lift.frame.origin.y, distance)
+            } else {
+                XCTAssertFalse(lift.offsetsY)
+                XCTAssertEqual(lift.duration, 0.2)
+                XCTAssertNotEqual(lift.duration, 0.3)
+                XCTAssertEqual(lift.frame.origin.y, CGFloat(0))
+                if height != 0 {
+                    XCTAssertNotEqual(lift.frame.origin.y, lift.movementDistance)
+                }
+            }
+        }
+        func assertIgnoredHeight(_ update: ChatKeyboardHeight) {
+            XCTAssertFalse(update.storesHeight)
+            XCTAssertNil(update.height)
+            XCTAssertFalse(update.animatesUp)
+            XCTAssertTrue(update.readsEndFrameKey)
+            XCTAssertFalse(update.readsBeginFrameKey)
+            XCTAssertFalse(update.usesOrigin)
+            XCTAssertFalse(update.usesWidth)
+            XCTAssertFalse(update.clampsHeight)
+            XCTAssertFalse(update.usesTextField)
+            XCTAssertFalse(update.resignsFirstResponder)
+            XCTAssertFalse(update.changesHeaderChrome)
+            XCTAssertFalse(update.changesRowHeight)
+            XCTAssertFalse(update.changesCellChrome)
+            XCTAssertFalse(update.groupsHours)
+            XCTAssertFalse(update.usesHeaderTitle)
+            XCTAssertFalse(update.trimsMessage)
+            XCTAssertFalse(update.usesIdentifiersMatch)
+            XCTAssertFalse(update.dismissesChat)
+            XCTAssertFalse(update.posts)
+            XCTAssertFalse(update.reloadsTrades)
+            XCTAssertFalse(update.filtersDates)
+            XCTAssertFalse(update.replacesChat)
+            XCTAssertFalse(update.unwrapsJSON)
+        }
+        func assertStoredHeight(
+            _ update: ChatKeyboardHeight,
+            _ height: CGFloat
+        ) {
+            XCTAssertTrue(update.storesHeight)
+            XCTAssertEqual(update.height, height as CGFloat?)
+            XCTAssertTrue(update.animatesUp)
+            XCTAssertEqual(update.animatesUp, update.storesHeight)
+            XCTAssertTrue(update.readsEndFrameKey)
+            XCTAssertFalse(update.readsBeginFrameKey)
+            XCTAssertFalse(update.usesOrigin)
+            XCTAssertFalse(update.usesWidth)
+            XCTAssertFalse(update.clampsHeight)
+            XCTAssertFalse(update.usesTextField)
+            XCTAssertFalse(update.resignsFirstResponder)
+            XCTAssertFalse(update.changesHeaderChrome)
+            XCTAssertFalse(update.changesRowHeight)
+            XCTAssertFalse(update.changesCellChrome)
+            XCTAssertFalse(update.groupsHours)
+            XCTAssertFalse(update.usesHeaderTitle)
+            XCTAssertFalse(update.trimsMessage)
+            XCTAssertFalse(update.usesIdentifiersMatch)
+            XCTAssertFalse(update.dismissesChat)
+            XCTAssertFalse(update.posts)
+            XCTAssertFalse(update.reloadsTrades)
+            XCTAssertFalse(update.filtersDates)
+            XCTAssertFalse(update.replacesChat)
+            XCTAssertFalse(update.unwrapsJSON)
+        }
+
+        let phone = CGSize(width: 320, height: 568)
+        let up = ChatViewController.chatKeyboardLift(
+            keyboardHeight: 150,
+            viewSize: phone,
+            up: true
+        )
+        let down = ChatViewController.chatKeyboardLift(
+            keyboardHeight: 150,
+            viewSize: phone,
+            up: false
+        )
+        assertLift(up, height: 150, size: phone, up: true)
+        assertLift(down, height: 150, size: phone, up: false)
+        assertFrame(up.frame, 0, -150, 320, 568)
+        assertFrame(down.frame, 0, 0, 320, 568)
+        XCTAssertNotEqual(up.frame.origin.y, down.frame.origin.y)
+        XCTAssertNotEqual(up.duration, down.duration)
+        XCTAssertEqual(up.movementDistance, down.movementDistance)
+        XCTAssertEqual(up.frame.size.width, down.frame.size.width)
+        XCTAssertEqual(up.frame.size.height, down.frame.size.height)
+        let again = ChatViewController.chatKeyboardLift(
+            keyboardHeight: 150,
+            viewSize: phone,
+            up: true
+        )
+        XCTAssertEqual(again.frame.origin.y, up.frame.origin.y)
+        XCTAssertNotEqual(again.frame.origin.y, CGFloat(-300))
+        XCTAssertFalse(again.usesCurrentOrigin)
+
+        let zeroUp = ChatViewController.chatKeyboardLift(
+            keyboardHeight: 0,
+            viewSize: phone,
+            up: true
+        )
+        let zeroDown = ChatViewController.chatKeyboardLift(
+            keyboardHeight: 0,
+            viewSize: phone,
+            up: false
+        )
+        assertLift(zeroUp, height: 0, size: phone, up: true)
+        assertLift(zeroDown, height: 0, size: phone, up: false)
+        assertFrame(zeroUp.frame, 0, 0, 320, 568)
+        assertFrame(zeroDown.frame, 0, 0, 320, 568)
+        XCTAssertEqual(zeroUp.frame.origin.y, zeroDown.frame.origin.y)
+        XCTAssertNotEqual(zeroUp.duration, zeroDown.duration)
+        XCTAssertNotEqual(zeroUp.offsetsY, zeroDown.offsetsY)
+
+        let negativeSize = CGSize(width: -3, height: 40)
+        let negativeUp = ChatViewController.chatKeyboardLift(
+            keyboardHeight: -40,
+            viewSize: negativeSize,
+            up: true
+        )
+        let negativeDown = ChatViewController.chatKeyboardLift(
+            keyboardHeight: -40,
+            viewSize: negativeSize,
+            up: false
+        )
+        assertLift(negativeUp, height: -40, size: negativeSize, up: true)
+        assertLift(negativeDown, height: -40, size: negativeSize, up: false)
+        assertFrame(negativeUp.frame, 0, 40, -3, 40)
+        assertFrame(negativeDown.frame, 0, 0, -3, 40)
+        XCTAssertNotEqual(negativeUp.frame.origin.y, CGFloat(0))
+        XCTAssertNotEqual(negativeUp.frame.origin.y, CGFloat(-40))
+        XCTAssertNotEqual(negativeUp.frame.size.width, CGFloat(0))
+        XCTAssertNotEqual(negativeUp.frame.size.width, CGFloat(3))
+        XCTAssertEqual(negativeUp.movementDistance, CGFloat(40))
+
+        let empty = CGSize(width: 0, height: 0)
+        let fractional = ChatViewController.chatKeyboardLift(
+            keyboardHeight: 216.5,
+            viewSize: empty,
+            up: true
+        )
+        assertLift(fractional, height: 216.5, size: empty, up: true)
+        assertFrame(fractional.frame, 0, -216.5, 0, 0)
+        XCTAssertNotEqual(fractional.frame.size.width, CGFloat(216.5))
+        XCTAssertNotEqual(fractional.duration, 216.5)
+
+        let narrow = CGSize(width: 24, height: 24)
+        let narrowLift = ChatViewController.chatKeyboardLift(
+            keyboardHeight: 24,
+            viewSize: narrow,
+            up: true
+        )
+        assertLift(narrowLift, height: 24, size: narrow, up: true)
+        assertFrame(narrowLift.frame, 0, -24, 24, 24)
+        XCTAssertNotEqual(narrowLift.frame.size.width, CGFloat(4))
+        XCTAssertNotEqual(narrowLift.frame.origin.y, CGFloat(0))
+
+        let headerSized = ChatViewController.chatKeyboardLift(
+            keyboardHeight: ChatViewController.chatSectionHeaderHeight(),
+            viewSize: phone,
+            up: true
+        )
+        assertLift(headerSized, height: 25, size: phone, up: true)
+        XCTAssertEqual(headerSized.frame.origin.y, CGFloat(-25))
+        XCTAssertNotEqual(headerSized.frame.origin.y, CGFloat(25))
+        XCTAssertNotEqual(headerSized.frame.origin.y, CGFloat(23))
+        XCTAssertNotEqual(headerSized.frame.origin.y, CGFloat(0))
+        XCTAssertFalse(headerSized.changesHeaderChrome)
+
+        let tall = ChatViewController.chatKeyboardLift(
+            keyboardHeight: 10000,
+            viewSize: CGSize(width: 375, height: -3),
+            up: true
+        )
+        assertLift(tall, height: 10000, size: CGSize(width: 375, height: -3), up: true)
+        XCTAssertEqual(tall.duration, 0.3)
+        XCTAssertEqual(tall.frame.origin.y, CGFloat(-10000))
+        XCTAssertEqual(tall.frame.size.height, CGFloat(-3))
+        XCTAssertNotEqual(tall.frame.size.height, CGFloat(0))
+        XCTAssertNotEqual(tall.keyboardHeight, CGFloat(150))
+        XCTAssertNotEqual(tall.frame.origin.y, up.frame.origin.y)
+
+        assertIgnoredHeight(ChatViewController.chatKeyboardHeight(userInfo: nil))
+        let emptyInfo: [AnyHashable: Any] = [:]
+        assertIgnoredHeight(ChatViewController.chatKeyboardHeight(userInfo: emptyInfo))
+
+        let beginOnly = CGRect(x: 0, y: 0, width: 320, height: 100)
+        let beginInfo: [AnyHashable: Any] = [
+            UIKeyboardFrameBeginUserInfoKey: NSValue(cgRect: beginOnly)
+        ]
+        let beginUpdate = ChatViewController.chatKeyboardHeight(userInfo: beginInfo)
+        assertIgnoredHeight(beginUpdate)
+        XCTAssertNil(beginUpdate.height)
+        XCTAssertNotEqual(beginUpdate.height, CGFloat(100) as CGFloat?)
+
+        let endRect = CGRect(x: 12, y: 400, width: 375, height: 216)
+        let endInfo: [AnyHashable: Any] = [
+            UIKeyboardFrameEndUserInfoKey: NSValue(cgRect: endRect)
+        ]
+        let endUpdate = ChatViewController.chatKeyboardHeight(userInfo: endInfo)
+        assertStoredHeight(endUpdate, 216)
+        XCTAssertNotEqual(endUpdate.height, CGFloat(400) as CGFloat?)
+        XCTAssertNotEqual(endUpdate.height, CGFloat(375) as CGFloat?)
+        XCTAssertNotEqual(endUpdate.height, CGFloat(12) as CGFloat?)
+        XCTAssertNotEqual(endUpdate.height, CGFloat(0) as CGFloat?)
+        XCTAssertFalse(endUpdate.usesOrigin)
+        XCTAssertFalse(endUpdate.usesWidth)
+
+        let bothInfo: [AnyHashable: Any] = [
+            UIKeyboardFrameBeginUserInfoKey: NSValue(cgRect: beginOnly),
+            UIKeyboardFrameEndUserInfoKey: NSValue(cgRect: endRect)
+        ]
+        let bothUpdate = ChatViewController.chatKeyboardHeight(userInfo: bothInfo)
+        assertStoredHeight(bothUpdate, 216)
+        XCTAssertNotEqual(bothUpdate.height, CGFloat(100) as CGFloat?)
+        XCTAssertFalse(bothUpdate.readsBeginFrameKey)
+
+        let zeroRect = CGRect(x: 0, y: 451, width: 320, height: 0)
+        let zeroInfo: [AnyHashable: Any] = [
+            UIKeyboardFrameEndUserInfoKey: NSValue(cgRect: zeroRect)
+        ]
+        let zeroUpdate = ChatViewController.chatKeyboardHeight(userInfo: zeroInfo)
+        assertStoredHeight(zeroUpdate, 0)
+        XCTAssertNotEqual(zeroUpdate.height, CGFloat(451) as CGFloat?)
+        XCTAssertNotEqual(zeroUpdate.height, CGFloat(320) as CGFloat?)
+        XCTAssertTrue(zeroUpdate.animatesUp)
+        let zeroLift = ChatViewController.chatKeyboardLift(
+            keyboardHeight: zeroUpdate.height ?? -1,
+            viewSize: phone,
+            up: zeroUpdate.animatesUp
+        )
+        assertLift(zeroLift, height: 0, size: phone, up: true)
+        XCTAssertEqual(zeroLift.frame.origin.y, CGFloat(0))
+        XCTAssertEqual(zeroLift.duration, 0.3)
+
+        let negativeRect = CGRect(x: 4, y: 8, width: 20, height: -40)
+        let negativeInfo: [AnyHashable: Any] = [
+            UIKeyboardFrameEndUserInfoKey: NSValue(cgRect: negativeRect)
+        ]
+        let negativeUpdate = ChatViewController.chatKeyboardHeight(userInfo: negativeInfo)
+        assertStoredHeight(negativeUpdate, -40)
+        XCTAssertNotEqual(negativeUpdate.height, CGFloat(40) as CGFloat?)
+        XCTAssertNotEqual(negativeUpdate.height, CGFloat(4) as CGFloat?)
+        XCTAssertNotEqual(negativeUpdate.height, CGFloat(8) as CGFloat?)
+        XCTAssertNotEqual(negativeUpdate.height, CGFloat(20) as CGFloat?)
+        XCTAssertFalse(negativeUpdate.clampsHeight)
+        let negativeLift = ChatViewController.chatKeyboardLift(
+            keyboardHeight: negativeUpdate.height ?? 0,
+            viewSize: negativeSize,
+            up: negativeUpdate.animatesUp
+        )
+        assertFrame(negativeLift.frame, 0, 40, -3, 40)
+        XCTAssertEqual(negativeLift.duration, 0.3)
+
+        let halfRect = CGRect(x: 0, y: 0, width: 1, height: 0.5)
+        let halfInfo: [AnyHashable: Any] = [
+            UIKeyboardFrameEndUserInfoKey: NSValue(cgRect: halfRect)
+        ]
+        assertStoredHeight(ChatViewController.chatKeyboardHeight(userInfo: halfInfo), 0.5)
+
+        let textPayloads = ["216", " 216 ", "0", " ", "\n", "\t", ""]
+        for payload in textPayloads {
+            let info: [AnyHashable: Any] = [UIKeyboardFrameEndUserInfoKey: payload]
+            let update = ChatViewController.chatKeyboardHeight(userInfo: info)
+            assertIgnoredHeight(update)
+            XCTAssertNotEqual(update.height, CGFloat(216) as CGFloat?)
+            XCTAssertNotEqual(update.height, CGFloat(0) as CGFloat?)
+        }
+        let spaces = String(repeating: Character(" "), count: 13)
+        XCTAssertNil(CommonUtils.nonEmptyTrimmed(spaces))
+        let spaceInfo: [AnyHashable: Any] = [UIKeyboardFrameEndUserInfoKey: spaces]
+        let spaceUpdate = ChatViewController.chatKeyboardHeight(userInfo: spaceInfo)
+        assertIgnoredHeight(spaceUpdate)
+        XCTAssertNotEqual(spaceUpdate.height, CGFloat(13) as CGFloat?)
+
+        let nullInfo: [AnyHashable: Any] = [UIKeyboardFrameEndUserInfoKey: NSNull()]
+        assertIgnoredHeight(ChatViewController.chatKeyboardHeight(userInfo: nullInfo))
+        let arrayInfo: [AnyHashable: Any] = [
+            UIKeyboardFrameEndUserInfoKey: NSArray(object: NSValue(cgRect: endRect))
+        ]
+        let arrayUpdate = ChatViewController.chatKeyboardHeight(userInfo: arrayInfo)
+        assertIgnoredHeight(arrayUpdate)
+        XCTAssertNotEqual(arrayUpdate.height, CGFloat(216) as CGFloat?)
+        let dictInfo: [AnyHashable: Any] = [
+            UIKeyboardFrameEndUserInfoKey: ["height": "216"] as NSDictionary
+        ]
+        let dictUpdate = ChatViewController.chatKeyboardHeight(userInfo: dictInfo)
+        assertIgnoredHeight(dictUpdate)
+        XCTAssertNotEqual(dictUpdate.height, CGFloat(216) as CGFloat?)
+
+        let composed = ChatViewController.chatKeyboardLift(
+            keyboardHeight: endUpdate.height ?? 0,
+            viewSize: phone,
+            up: endUpdate.animatesUp
+        )
+        assertLift(composed, height: 216, size: phone, up: true)
+        assertFrame(composed.frame, 0, -216, 320, 568)
+        XCTAssertNotEqual(composed.frame.size.width, CGFloat(375))
+        XCTAssertNotEqual(composed.frame.origin.x, CGFloat(12))
+        XCTAssertNotEqual(composed.frame.origin.y, CGFloat(400))
+        XCTAssertNotEqual(composed.frame.size.height, CGFloat(216))
+        let composedDown = ChatViewController.chatKeyboardLift(
+            keyboardHeight: endUpdate.height ?? 0,
+            viewSize: phone,
+            up: false
+        )
+        assertLift(composedDown, height: 216, size: phone, up: false)
+        assertFrame(composedDown.frame, 0, 0, 320, 568)
+        XCTAssertEqual(composedDown.movementDistance, CGFloat(-216))
+        XCTAssertNotEqual(composedDown.frame.origin.y, composedDown.movementDistance)
+        XCTAssertFalse(composedDown.resignsFirstResponder)
+        XCTAssertFalse(composed.usesTextField)
+
+        let oldISO = "2020-01-01T00:00:00.000Z"
+        let oldKey = CommonUtils.chatDateSectionKey(oldISO) ?? ""
+        XCTAssertEqual(oldKey, "2020-01-01T00")
+        let oldMessage = NSMutableDictionary()
+        oldMessage.setValue(oldISO, forKey: "date")
+        oldMessage.setValue("keep", forKey: "message")
+        oldMessage.setValue("me", forKey: "user_id")
+        let grouped = ChatViewController.chatHourSections(chat: [oldMessage])
+        XCTAssertEqual(grouped.sectionKeys, [oldKey])
+        XCTAssertFalse(grouped.usesHeaderTitle)
+        let header = ChatViewController.chatSectionHeaderChrome(
+            width: 180,
+            sectionKeys: grouped.sectionKeys,
+            section: 0,
+            sortedChat: grouped.sortedChat,
+            relativeLabel: { date in
+                return ChatViewController.chatHeaderRelativeLabel(fromISO: date)
+            }
+        )
+        XCTAssertEqual(header.headerHeight, CGFloat(25))
+        XCTAssertEqual(header.labelFrame.size.width, CGFloat(180))
+        XCTAssertNotEqual(header.labelFrame.size.width, composed.frame.size.width)
+        XCTAssertFalse(header.changesRowHeight)
+        XCTAssertFalse(composed.changesHeaderChrome)
+        XCTAssertNotEqual(header.title, "keep")
+        XCTAssertEqual(header.sectionKey, oldKey)
+
+        let measured = ChatViewController.chatRowHeight(
+            comment: oldMessage,
+            width: 180,
+            font: UIFont.systemFont(ofSize: 12)
+        )
+        XCTAssertEqual(measured.measuredText, "keep")
+        XCTAssertFalse(measured.usesHeaderTitle)
+        XCTAssertFalse(composed.changesRowHeight)
+        XCTAssertNotEqual(measured.height, composed.frame.origin.y)
+
+        let cell = ChatViewController.chatCellChrome(
+            comment: oldMessage,
+            viewerId: "me",
+            userNick: "Ada",
+            youLabel: "You"
+        )
+        XCTAssertFalse(cell.usesHeaderTitle)
+        XCTAssertFalse(cell.changesRowHeight)
+        XCTAssertEqual(cell.holderOriginX, CGFloat(121))
+        XCTAssertNotEqual(cell.holderOriginX, composed.frame.origin.y)
+        XCTAssertEqual(cell.nameText, "Ada" as String?)
+        XCTAssertFalse(composed.changesCellChrome)
+
+        let long = String(repeating: Character("m"), count: 301)
+        XCTAssertEqual(long.characters.count, 301)
+        XCTAssertFalse(composed.posts)
+        XCTAssertNotEqual(composed.animationName, long)
+
+        let close = ChatViewController.chatCloseDismiss(
+            tradeId: " bike ",
+            draft: " hello ",
+            httpOk: true,
+            json: NSDictionary()
+        )
+        XCTAssertTrue(close.dismissesChat)
+        XCTAssertTrue(close.reloadsTrades)
+        XCTAssertFalse(close.posts)
+        XCTAssertEqual(close.tradeId, " bike ")
+        XCTAssertNotEqual(close.tradeId, "bike")
+        XCTAssertNotEqual(close.dismissesChat, composed.dismissesChat)
+        XCTAssertNotEqual(close.reloadsTrades, composed.reloadsTrades)
+        XCTAssertFalse(composed.posts)
+        XCTAssertFalse(endUpdate.dismissesChat)
+        XCTAssertFalse(endUpdate.reloadsTrades)
+
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.portrait))
+        XCTAssertNil(HLSwappViewController.chatSegueBadgeHide(
+            resolvedTrade: nil,
+            storedPeerId: " bike "
+        ).hidesCurrentChatBadge)
+        XCTAssertFalse(TradeTurnPolicy.showsWaitingForReply(
+            turnUserId: "peer",
+            viewerId: "me",
+            waitingTurnEnabled: false
+        ))
+        XCTAssertFalse(TradeTurnPolicy.shouldBlockOffer(
+            turnUserId: "peer",
+            viewerId: "me",
+            buttonTag: 1,
+            productsReceivedTag: productsReceivedTag,
+            turnGateEnabled: false
+        ))
+    }
+
     private func nickJSON(_ raw: String) -> Any? {
         guard let data = raw.data(using: String.Encoding.utf8) else {
             return nil

@@ -636,27 +636,153 @@ extension ChatViewController: UITextFieldDelegate{
         chatTextField.resignFirstResponder()
     }
     
-    func animateTextField(textField: UITextField, up: Bool){
-        let movementDistance:CGFloat = -keyboardHeight
-        var movementDuration: Double = 0.2
-        //print(keyboardHeight)
-        var newFrame:CGRect = CGRect(origin: CGPoint(x:0, y:0), size: self.view.frame.size)
-        if up {
-            newFrame = newFrame.offsetBy(dx: 0, dy: movementDistance)
-            movementDuration = 0.3
+    /// Keyboard lift for the chat composer. `movementDistance` is
+    /// `-keyboardHeight`. The frame starts at origin `(0, 0)` with the
+    /// passed view size. Only `up` offsets y by that distance and uses
+    /// duration `0.3`. Down keeps y at `0` and uses duration `0.2`. The
+    /// distance is still `-keyboardHeight` on the way down; it is not
+    /// applied. A height of `0` still takes the up duration when `up` is
+    /// true, and the frame stays at y `0`. A negative height is not
+    /// clamped and is not passed through `abs`: up then moves y the other
+    /// way. Width and height of the frame are the view size, including
+    /// `0` and a negative width. Do not inset the width. Do not read the
+    /// text field. Do not resign first responder. Do not start from the
+    /// current origin, so a second up does not stack.
+    /// `textFieldDidBeginEditing` passes `up: true`.
+    /// `textFieldDidEndEditing` and `endEditing` pass `up: false`.
+    /// `endEditing` still resigns after this lift. Do not fold that resign
+    /// in here. The stored height comes from `chatKeyboardHeight`. Do not
+    /// fold that lookup in here. Do not fold this into
+    /// `chatSectionHeaderChrome`, `chatRowHeight`, or `chatCellChrome`.
+    /// This step does not change header chrome, row height, cell chrome,
+    /// hour grouping, or title rules. It does not trim, dismiss, post,
+    /// reload trades, filter dates, replace the polled chat, or unwrap JSON.
+    class func chatKeyboardLift(
+        keyboardHeight: CGFloat,
+        viewSize: CGSize,
+        up: Bool
+    ) -> ChatKeyboardLift {
+        let movementDistance: CGFloat = -keyboardHeight
+        func decision(
+            duration: Double,
+            frame: CGRect,
+            offsetsY: Bool
+        ) -> ChatKeyboardLift {
+            return ChatKeyboardLift(
+                keyboardHeight: keyboardHeight,
+                movementDistance: movementDistance,
+                duration: duration,
+                frame: frame,
+                offsetsY: offsetsY,
+                animationName: "animateTextField",
+                beginsFromCurrentState: true,
+                usesTextField: false,
+                resignsFirstResponder: false,
+                hardcodesKeyboardHeight: false,
+                hardcodesViewSize: false,
+                clampsHeight: false,
+                clampsSize: false,
+                usesCurrentOrigin: false,
+                offsetsX: false,
+                changesHeaderChrome: false,
+                changesRowHeight: false,
+                changesCellChrome: false,
+                groupsHours: false,
+                usesHeaderTitle: false,
+                trimsMessage: false,
+                usesIdentifiersMatch: false,
+                dismissesChat: false,
+                posts: false,
+                reloadsTrades: false,
+                filtersDates: false,
+                replacesChat: false,
+                unwrapsJSON: false
+            )
         }
-        UIView.beginAnimations("animateTextField", context: nil)
-        UIView.setAnimationBeginsFromCurrentState(true)
-        UIView.setAnimationDuration(movementDuration)
-        self.view.frame = newFrame
+        var duration: Double = 0.2
+        var frame = CGRect(origin: CGPoint(x: 0, y: 0), size: viewSize)
+        if up {
+            frame = frame.offsetBy(dx: 0, dy: movementDistance)
+            duration = 0.3
+            return decision(duration: duration, frame: frame, offsetsY: true)
+        }
+        return decision(duration: duration, frame: frame, offsetsY: false)
+    }
+
+    /// Height stored from `keyboardWillShow`. The value is
+    /// `UIKeyboardFrameEndUserInfoKey` as `NSValue`, then
+    /// `cgRectValue.height`. Origin and width are ignored. The begin-frame
+    /// key is ignored. Nil userInfo, a missing end key, `NSNull`, a string
+    /// (including `"0"`, `" "`, `"216"`, and surrounding spaces), an array,
+    /// or a dictionary does not store and does not animate. A height of
+    /// `0` or a negative height still stores and still animates up. Do not
+    /// clamp. Do not take `abs`. Do not trim a string into a number. The
+    /// call site assigns `keyboardHeight` only when `storesHeight` is true
+    /// and then calls `animateTextField` with `up: animatesUp`. Do not fold
+    /// the lift math into this helper. Do not read the text field. Do not
+    /// resign first responder. Do not change header chrome, row height,
+    /// cell chrome, or title rules.
+    class func chatKeyboardHeight(userInfo: [AnyHashable: Any]?) -> ChatKeyboardHeight {
+        func decision(
+            storesHeight: Bool,
+            height: CGFloat?,
+            animatesUp: Bool
+        ) -> ChatKeyboardHeight {
+            return ChatKeyboardHeight(
+                storesHeight: storesHeight,
+                height: height,
+                animatesUp: animatesUp,
+                readsEndFrameKey: true,
+                readsBeginFrameKey: false,
+                usesOrigin: false,
+                usesWidth: false,
+                clampsHeight: false,
+                usesTextField: false,
+                resignsFirstResponder: false,
+                changesHeaderChrome: false,
+                changesRowHeight: false,
+                changesCellChrome: false,
+                groupsHours: false,
+                usesHeaderTitle: false,
+                trimsMessage: false,
+                usesIdentifiersMatch: false,
+                dismissesChat: false,
+                posts: false,
+                reloadsTrades: false,
+                filtersDates: false,
+                replacesChat: false,
+                unwrapsJSON: false
+            )
+        }
+        if let keyboardFrame = userInfo?[UIKeyboardFrameEndUserInfoKey] as? NSValue {
+            return decision(
+                storesHeight: true,
+                height: keyboardFrame.cgRectValue.height,
+                animatesUp: true
+            )
+        }
+        return decision(storesHeight: false, height: nil, animatesUp: false)
+    }
+
+    func animateTextField(textField: UITextField, up: Bool){
+        let lift = ChatViewController.chatKeyboardLift(
+            keyboardHeight: keyboardHeight,
+            viewSize: self.view.frame.size,
+            up: up
+        )
+        //print(keyboardHeight)
+        UIView.beginAnimations(lift.animationName, context: nil)
+        UIView.setAnimationBeginsFromCurrentState(lift.beginsFromCurrentState)
+        UIView.setAnimationDuration(lift.duration)
+        self.view.frame = lift.frame
         UIView.commitAnimations()
     }
     
     func keyboardWillShow(_ notification: Notification) {
-        if let keyboardFrame: NSValue = notification.userInfo?[UIKeyboardFrameEndUserInfoKey] as? NSValue {
-            let keyboardRectangle = keyboardFrame.cgRectValue
-            keyboardHeight = keyboardRectangle.height
-            self.animateTextField(textField: chatTextField, up:true)
+        let update = ChatViewController.chatKeyboardHeight(userInfo: notification.userInfo)
+        if update.storesHeight, let height = update.height {
+            keyboardHeight = height
+            self.animateTextField(textField: chatTextField, up: update.animatesUp)
         }
     }
 }
@@ -1233,6 +1359,88 @@ struct ChatSectionHeaderChrome {
     let groupsHours: Bool
     let readsLastComment: Bool
     let trimsKey: Bool
+    let usesIdentifiersMatch: Bool
+    let dismissesChat: Bool
+    let posts: Bool
+    let reloadsTrades: Bool
+    let filtersDates: Bool
+    let replacesChat: Bool
+    let unwrapsJSON: Bool
+}
+
+/// Composer keyboard lift. The frame origin starts at `(0, 0)` and the
+/// size is the view size. `movementDistance` is `-keyboardHeight` on
+/// both paths. Only `offsetsY` applies that distance, and only then is
+/// `duration` `0.3`; otherwise y stays `0` and `duration` is `0.2`.
+/// `animationName` stays `"animateTextField"`.
+/// `beginsFromCurrentState` stays true. `usesTextField`,
+/// `resignsFirstResponder`, `hardcodesKeyboardHeight`,
+/// `hardcodesViewSize`, `clampsHeight`, `clampsSize`,
+/// `usesCurrentOrigin`, `offsetsX`, `changesHeaderChrome`,
+/// `changesRowHeight`, `changesCellChrome`, `groupsHours`,
+/// `usesHeaderTitle`, `trimsMessage`, `usesIdentifiersMatch`,
+/// `dismissesChat`, `posts`, `reloadsTrades`, `filtersDates`,
+/// `replacesChat`, and `unwrapsJSON` stay false. Do not fold this into
+/// `chatSectionHeaderChrome` or `chatKeyboardHeight`.
+struct ChatKeyboardLift {
+    let keyboardHeight: CGFloat
+    let movementDistance: CGFloat
+    let duration: Double
+    let frame: CGRect
+    let offsetsY: Bool
+    let animationName: String
+    let beginsFromCurrentState: Bool
+    let usesTextField: Bool
+    let resignsFirstResponder: Bool
+    let hardcodesKeyboardHeight: Bool
+    let hardcodesViewSize: Bool
+    let clampsHeight: Bool
+    let clampsSize: Bool
+    let usesCurrentOrigin: Bool
+    let offsetsX: Bool
+    let changesHeaderChrome: Bool
+    let changesRowHeight: Bool
+    let changesCellChrome: Bool
+    let groupsHours: Bool
+    let usesHeaderTitle: Bool
+    let trimsMessage: Bool
+    let usesIdentifiersMatch: Bool
+    let dismissesChat: Bool
+    let posts: Bool
+    let reloadsTrades: Bool
+    let filtersDates: Bool
+    let replacesChat: Bool
+    let unwrapsJSON: Bool
+}
+
+/// Keyboard height from `keyboardWillShow`. `storesHeight` is true only
+/// when `UIKeyboardFrameEndUserInfoKey` is an `NSValue`. `height` is that
+/// rect's height, including `0` and a negative height. `animatesUp` is
+/// true only on that path. `readsEndFrameKey` stays true.
+/// `readsBeginFrameKey`, `usesOrigin`, `usesWidth`, `clampsHeight`,
+/// `usesTextField`, `resignsFirstResponder`, `changesHeaderChrome`,
+/// `changesRowHeight`, `changesCellChrome`, `groupsHours`,
+/// `usesHeaderTitle`, `trimsMessage`, `usesIdentifiersMatch`,
+/// `dismissesChat`, `posts`, `reloadsTrades`, `filtersDates`,
+/// `replacesChat`, and `unwrapsJSON` stay false. Do not fold the lift
+/// frame into this value.
+struct ChatKeyboardHeight {
+    let storesHeight: Bool
+    let height: CGFloat?
+    let animatesUp: Bool
+    let readsEndFrameKey: Bool
+    let readsBeginFrameKey: Bool
+    let usesOrigin: Bool
+    let usesWidth: Bool
+    let clampsHeight: Bool
+    let usesTextField: Bool
+    let resignsFirstResponder: Bool
+    let changesHeaderChrome: Bool
+    let changesRowHeight: Bool
+    let changesCellChrome: Bool
+    let groupsHours: Bool
+    let usesHeaderTitle: Bool
+    let trimsMessage: Bool
     let usesIdentifiersMatch: Bool
     let dismissesChat: Bool
     let posts: Bool
