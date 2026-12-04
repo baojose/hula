@@ -22326,6 +22326,256 @@ class HulaTests: XCTestCase {
         ))
     }
 
+    func testChatKeyboardObserverKeepsShowRegistrationMismatched() {
+        let productsReceivedTag = 90441
+        XCTAssertTrue(ProductIdentityPolicy.identifiersMatch(nil, ""))
+        XCTAssertFalse(TradeTurnPolicy.idsMatch(nil, ""))
+        XCTAssertNotEqual(
+            TradeTurnPolicy.idsMatch(nil, ""),
+            ProductIdentityPolicy.identifiersMatch(nil, "")
+        )
+        XCTAssertEqual(ChatViewController().keyboardHeight, CGFloat(150))
+
+        func assertObserver(_ observer: ChatKeyboardObserver, window: UIWindow?) {
+            let storedWindow = window as AnyObject?
+            XCTAssertEqual(observer.notificationName, NSNotification.Name.UIKeyboardWillShow)
+            XCTAssertNotEqual(observer.notificationName, NSNotification.Name.UIKeyboardWillHide)
+            XCTAssertNotEqual(observer.notificationName, NSNotification.Name.UIKeyboardDidShow)
+            XCTAssertNotEqual(observer.notificationName, NSNotification.Name.UIKeyboardDidHide)
+            XCTAssertNotEqual(observer.notificationName, NSNotification.Name.UIKeyboardWillChangeFrame)
+            XCTAssertNotEqual(observer.notificationName, NSNotification.Name.UIKeyboardDidChangeFrame)
+            XCTAssertNotEqual(observer.notificationName, NSNotification.Name.UIDeviceOrientationDidChange)
+            XCTAssertNotEqual(observer.notificationName.rawValue, " bike ")
+            XCTAssertNotEqual(observer.notificationName.rawValue, "bike")
+            XCTAssertNotEqual(observer.notificationName.rawValue, "")
+            XCTAssertEqual(observer.selector, #selector(ChatViewController.keyboardWillShow(_:)))
+            XCTAssertEqual(NSStringFromSelector(observer.selector), "keyboardWillShow:")
+            XCTAssertNotEqual(NSStringFromSelector(observer.selector), "keyboardWillHide:")
+            XCTAssertNotEqual(NSStringFromSelector(observer.selector), "rotated")
+            XCTAssertNotEqual(NSStringFromSelector(observer.selector), "refreshChat")
+            XCTAssertNotEqual(NSStringFromSelector(observer.selector), "refreshChat:")
+            XCTAssertNotEqual(NSStringFromSelector(observer.selector), "endEditing")
+            XCTAssertNil(observer.addObject)
+            XCTAssertTrue(observer.addObjectIsNil)
+            XCTAssertFalse(observer.usesWindowOnAdd)
+            XCTAssertTrue(observer.removeObjectIsWindow)
+            XCTAssertTrue(observer.removeObject === storedWindow)
+            XCTAssertFalse((observer.addObject === observer.removeObject) && (window != nil))
+            if window == nil {
+                XCTAssertNil(observer.removeObject)
+                XCTAssertTrue(observer.objectsMatch)
+                XCTAssertTrue(observer.addObject === observer.removeObject)
+            } else {
+                XCTAssertNotNil(observer.removeObject)
+                XCTAssertFalse(observer.objectsMatch)
+                XCTAssertFalse(observer.addObject === observer.removeObject)
+                XCTAssertFalse(observer.addObject === storedWindow)
+            }
+            XCTAssertTrue(observer.addsOnAppear)
+            XCTAssertTrue(observer.removesOnDisappear)
+            XCTAssertFalse(observer.addsOnDisappear)
+            XCTAssertFalse(observer.removesOnAppear)
+            XCTAssertFalse(observer.forcesMatchingObjects)
+            XCTAssertFalse(observer.rewritesNilWindow)
+            XCTAssertFalse(observer.hardcodesWindow)
+            XCTAssertFalse(observer.readsWindowFrame)
+            XCTAssertFalse(observer.clampsWindow)
+            XCTAssertFalse(observer.observesWillHide)
+            XCTAssertFalse(observer.observesDidShow)
+            XCTAssertFalse(observer.observesDidHide)
+            XCTAssertFalse(observer.observesWillChangeFrame)
+            XCTAssertFalse(observer.observesOrientation)
+            XCTAssertFalse(observer.removesAllObservers)
+            XCTAssertFalse(observer.readsUserInfo)
+            XCTAssertFalse(observer.storesHeight)
+            XCTAssertFalse(observer.animates)
+            XCTAssertFalse(observer.changesLift)
+            XCTAssertFalse(observer.schedulesTimer)
+            XCTAssertFalse(observer.invalidatesTimer)
+            XCTAssertFalse(observer.recordsAnalytics)
+            XCTAssertFalse(observer.changesHeaderChrome)
+            XCTAssertFalse(observer.changesRowHeight)
+            XCTAssertFalse(observer.changesCellChrome)
+            XCTAssertFalse(observer.groupsHours)
+            XCTAssertFalse(observer.usesHeaderTitle)
+            XCTAssertFalse(observer.trimsMessage)
+            XCTAssertFalse(observer.usesIdentifiersMatch)
+            XCTAssertFalse(observer.dismissesChat)
+            XCTAssertFalse(observer.posts)
+            XCTAssertFalse(observer.reloadsTrades)
+            XCTAssertFalse(observer.filtersDates)
+            XCTAssertFalse(observer.replacesChat)
+            XCTAssertFalse(observer.unwrapsJSON)
+        }
+
+        let missing = ChatViewController.chatKeyboardObserver(window: nil)
+        assertObserver(missing, window: nil)
+        XCTAssertTrue(missing.objectsMatch)
+        XCTAssertFalse(missing.forcesMatchingObjects)
+        XCTAssertNotEqual(missing.objectsMatch, missing.forcesMatchingObjects)
+
+        let phone = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 568))
+        let shown = ChatViewController.chatKeyboardObserver(window: phone)
+        assertObserver(shown, window: phone)
+        XCTAssertFalse(shown.objectsMatch)
+        XCTAssertTrue(shown.removeObject === (phone as AnyObject?))
+        XCTAssertFalse(shown.addObject === (phone as AnyObject?))
+        let again = ChatViewController.chatKeyboardObserver(window: phone)
+        assertObserver(again, window: phone)
+        XCTAssertTrue(again.removeObject === shown.removeObject)
+        XCTAssertEqual(again.objectsMatch, shown.objectsMatch)
+        XCTAssertFalse(again.objectsMatch)
+
+        let other = UIWindow(frame: CGRect(x: 1, y: 2, width: 375, height: 667))
+        let otherObserver = ChatViewController.chatKeyboardObserver(window: other)
+        assertObserver(otherObserver, window: other)
+        XCTAssertTrue(otherObserver.removeObject === (other as AnyObject?))
+        XCTAssertFalse(otherObserver.removeObject === shown.removeObject)
+        XCTAssertFalse(otherObserver.removeObject === (phone as AnyObject?))
+        XCTAssertFalse(otherObserver.objectsMatch)
+        XCTAssertNotEqual(other.frame.size.width, phone.frame.size.width)
+
+        let zero = UIWindow(frame: CGRect.zero)
+        let zeroObserver = ChatViewController.chatKeyboardObserver(window: zero)
+        assertObserver(zeroObserver, window: zero)
+        XCTAssertNotNil(zeroObserver.removeObject)
+        XCTAssertFalse(zeroObserver.objectsMatch)
+        XCTAssertTrue(zeroObserver.removeObject === (zero as AnyObject?))
+        XCTAssertNotEqual(zeroObserver.objectsMatch, missing.objectsMatch)
+
+        let negative = UIWindow(frame: CGRect(x: 0, y: 0, width: -3, height: 40))
+        let negativeObserver = ChatViewController.chatKeyboardObserver(window: negative)
+        assertObserver(negativeObserver, window: negative)
+        XCTAssertEqual(negative.frame.size.width, CGFloat(-3))
+        XCTAssertNotEqual(negative.frame.size.width, CGFloat(0))
+        XCTAssertNotEqual(negative.frame.size.width, CGFloat(3))
+        XCTAssertFalse(negativeObserver.clampsWindow)
+        XCTAssertFalse(negativeObserver.readsWindowFrame)
+        XCTAssertFalse(negativeObserver.objectsMatch)
+        XCTAssertTrue(negativeObserver.removeObject === (negative as AnyObject?))
+
+        let spaces = String(repeating: Character(" "), count: 13)
+        XCTAssertNil(CommonUtils.nonEmptyTrimmed(spaces))
+        XCTAssertNotEqual(shown.notificationName.rawValue, spaces)
+        XCTAssertNotEqual(NSStringFromSelector(shown.selector), spaces)
+        XCTAssertFalse(shown.trimsMessage)
+
+        let long = String(repeating: Character("m"), count: 301)
+        XCTAssertEqual(long.characters.count, 301)
+        XCTAssertNotEqual(shown.notificationName.rawValue, long)
+        XCTAssertNotEqual(NSStringFromSelector(shown.selector), long)
+        XCTAssertFalse(shown.posts)
+
+        let ignored = ChatViewController.chatKeyboardHeight(userInfo: nil)
+        XCTAssertFalse(ignored.storesHeight)
+        XCTAssertNil(ignored.height)
+        XCTAssertFalse(ignored.animatesUp)
+        XCTAssertFalse(shown.readsUserInfo)
+        XCTAssertFalse(shown.storesHeight)
+        XCTAssertFalse(shown.changesLift)
+        let textInfo: [AnyHashable: Any] = [UIKeyboardFrameEndUserInfoKey: "216"]
+        let textUpdate = ChatViewController.chatKeyboardHeight(userInfo: textInfo)
+        XCTAssertFalse(textUpdate.storesHeight)
+        XCTAssertNil(textUpdate.height)
+        XCTAssertNotEqual(textUpdate.height, CGFloat(216) as CGFloat?)
+        XCTAssertFalse(shown.readsUserInfo)
+
+        let phoneSize = CGSize(width: 320, height: 568)
+        let lift = ChatViewController.chatKeyboardLift(
+            keyboardHeight: 150,
+            viewSize: phoneSize,
+            up: true
+        )
+        XCTAssertEqual(lift.duration, 0.3)
+        XCTAssertEqual(lift.frame.origin.y, CGFloat(-150))
+        XCTAssertEqual(lift.movementDistance, CGFloat(-150))
+        XCTAssertFalse(lift.usesCurrentOrigin)
+        XCTAssertFalse(shown.animates)
+        XCTAssertFalse(shown.changesLift)
+        XCTAssertNotEqual(shown.objectsMatch, lift.offsetsY)
+        let down = ChatViewController.chatKeyboardLift(
+            keyboardHeight: 150,
+            viewSize: phoneSize,
+            up: false
+        )
+        XCTAssertEqual(down.duration, 0.2)
+        XCTAssertEqual(down.frame.origin.y, CGFloat(0))
+        XCTAssertFalse(down.offsetsY)
+        XCTAssertFalse(shown.changesLift)
+
+        let oldISO = "2020-01-01T00:00:00.000Z"
+        let oldKey = CommonUtils.chatDateSectionKey(oldISO) ?? ""
+        XCTAssertEqual(oldKey, "2020-01-01T00")
+        let oldMessage = NSMutableDictionary()
+        oldMessage.setValue(oldISO, forKey: "date")
+        oldMessage.setValue("keep", forKey: "message")
+        oldMessage.setValue("me", forKey: "user_id")
+        let grouped = ChatViewController.chatHourSections(chat: [oldMessage])
+        XCTAssertEqual(grouped.sectionKeys, [oldKey])
+        XCTAssertFalse(grouped.usesHeaderTitle)
+        XCTAssertFalse(shown.groupsHours)
+        let header = ChatViewController.chatSectionHeaderChrome(
+            width: 180,
+            sectionKeys: grouped.sectionKeys,
+            section: 0,
+            sortedChat: grouped.sortedChat,
+            relativeLabel: { date in
+                return ChatViewController.chatHeaderRelativeLabel(fromISO: date)
+            }
+        )
+        XCTAssertEqual(header.headerHeight, CGFloat(25))
+        XCTAssertEqual(header.labelFrame.size.width, CGFloat(180))
+        XCTAssertFalse(header.changesRowHeight)
+        XCTAssertFalse(shown.changesHeaderChrome)
+        XCTAssertNotEqual(header.title, "keep")
+        XCTAssertEqual(header.sectionKey, oldKey)
+
+        let cell = ChatViewController.chatCellChrome(
+            comment: oldMessage,
+            viewerId: "me",
+            userNick: "Ada",
+            youLabel: "You"
+        )
+        XCTAssertEqual(cell.holderOriginX, CGFloat(121))
+        XCTAssertFalse(cell.changesRowHeight)
+        XCTAssertFalse(shown.changesCellChrome)
+        XCTAssertFalse(shown.usesHeaderTitle)
+
+        let close = ChatViewController.chatCloseDismiss(
+            tradeId: " bike ",
+            draft: " hello ",
+            httpOk: true,
+            json: NSDictionary()
+        )
+        XCTAssertTrue(close.dismissesChat)
+        XCTAssertTrue(close.reloadsTrades)
+        XCTAssertFalse(close.posts)
+        XCTAssertEqual(close.tradeId, " bike ")
+        XCTAssertNotEqual(close.tradeId, "bike")
+        XCTAssertFalse(shown.dismissesChat)
+        XCTAssertFalse(shown.reloadsTrades)
+        XCTAssertNotEqual(close.dismissesChat, shown.dismissesChat)
+        XCTAssertNotEqual(close.reloadsTrades, shown.reloadsTrades)
+
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.portrait))
+        XCTAssertNil(HLSwappViewController.chatSegueBadgeHide(
+            resolvedTrade: nil,
+            storedPeerId: " bike "
+        ).hidesCurrentChatBadge)
+        XCTAssertFalse(TradeTurnPolicy.showsWaitingForReply(
+            turnUserId: "peer",
+            viewerId: "me",
+            waitingTurnEnabled: false
+        ))
+        XCTAssertFalse(TradeTurnPolicy.shouldBlockOffer(
+            turnUserId: "peer",
+            viewerId: "me",
+            buttonTag: 1,
+            productsReceivedTag: productsReceivedTag,
+            turnGateEnabled: false
+        ))
+    }
+
     private func nickJSON(_ raw: String) -> Any? {
         guard let data = raw.data(using: String.Encoding.utf8) else {
             return nil
