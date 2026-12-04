@@ -71,7 +71,8 @@ class ChatViewController: UIViewController {
     
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillShow), name: NSNotification.Name.UIKeyboardWillShow, object: nil)
+        let keyboardObserver = ChatViewController.chatKeyboardObserver(window: self.view.window)
+        NotificationCenter.default.addObserver(self, selector: keyboardObserver.selector, name: keyboardObserver.notificationName, object: keyboardObserver.addObject)
         
         timer.invalidate()
         timer = Timer.scheduledTimer(timeInterval: 10, target: self, selector: #selector(self.refreshChat), userInfo: nil, repeats: true)
@@ -81,7 +82,8 @@ class ChatViewController: UIViewController {
     
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        NotificationCenter.default.removeObserver(self, name: NSNotification.Name.UIKeyboardWillShow, object: self.view.window)
+        let keyboardObserver = ChatViewController.chatKeyboardObserver(window: self.view.window)
+        NotificationCenter.default.removeObserver(self, name: keyboardObserver.notificationName, object: keyboardObserver.removeObject)
         
         
         timer.invalidate()
@@ -764,6 +766,83 @@ extension ChatViewController: UITextFieldDelegate{
         return decision(storesHeight: false, height: nil, animatesUp: false)
     }
 
+    /// Keyboard observer identity for appear and disappear. Appear adds
+    /// `UIKeyboardWillShow` with selector `keyboardWillShow` and
+    /// `object: nil`. Disappear removes that same name with
+    /// `object: self.view.window`. A non-nil window does not match the
+    /// nil add object, so that remove does not unregister the appear
+    /// observer. A nil window is passed through: both objects are then
+    /// nil, and `objectsMatch` is true only in that case. Do not rewrite
+    /// a nil window into a placeholder. Do not pass the window on add.
+    /// Do not pass nil on remove in order to force a match. There is no
+    /// `UIKeyboardWillHide`, did-show, did-hide, or frame-change observer.
+    /// This is not `removeObserver(self)` and does not remove the
+    /// orientation observer from `viewDidLoad`. Do not read userInfo. Do
+    /// not store a height. Do not animate. Do not fold this into
+    /// `chatKeyboardLift` or `chatKeyboardHeight`. The refresh timer stays
+    /// at the call site: `4` seconds in `viewDidLoad`, `10` seconds in
+    /// `viewWillAppear`, invalidate in `viewWillDisappear`. Do not fold
+    /// that timer in here. `ga("chat")` stays at the appear call site.
+    class func chatKeyboardObserver(window: UIWindow?) -> ChatKeyboardObserver {
+        let addObject: AnyObject? = nil
+        var storedWindow: AnyObject? = nil
+        if let window = window {
+            storedWindow = window
+        }
+        var removeObject: AnyObject? = nil
+        if let window = window {
+            removeObject = window
+        }
+        func matches(_ lhs: AnyObject?, _ rhs: AnyObject?) -> Bool {
+            return lhs === rhs
+        }
+        return ChatKeyboardObserver(
+            notificationName: NSNotification.Name.UIKeyboardWillShow,
+            selector: #selector(ChatViewController.keyboardWillShow(_:)),
+            addObject: addObject,
+            removeObject: removeObject,
+            objectsMatch: matches(addObject, removeObject),
+            addsOnAppear: true,
+            removesOnDisappear: true,
+            addsOnDisappear: false,
+            removesOnAppear: false,
+            addObjectIsNil: addObject == nil,
+            removeObjectIsWindow: matches(removeObject, storedWindow),
+            usesWindowOnAdd: (window != nil) && matches(addObject, storedWindow),
+            forcesMatchingObjects: false,
+            rewritesNilWindow: false,
+            hardcodesWindow: false,
+            readsWindowFrame: false,
+            clampsWindow: false,
+            observesWillHide: false,
+            observesDidShow: false,
+            observesDidHide: false,
+            observesWillChangeFrame: false,
+            observesOrientation: false,
+            removesAllObservers: false,
+            readsUserInfo: false,
+            storesHeight: false,
+            animates: false,
+            changesLift: false,
+            schedulesTimer: false,
+            invalidatesTimer: false,
+            recordsAnalytics: false,
+            changesHeaderChrome: false,
+            changesRowHeight: false,
+            changesCellChrome: false,
+            groupsHours: false,
+            usesHeaderTitle: false,
+            trimsMessage: false,
+            usesIdentifiersMatch: false,
+            dismissesChat: false,
+            posts: false,
+            reloadsTrades: false,
+            filtersDates: false,
+            replacesChat: false,
+            unwrapsJSON: false
+        )
+    }
+
     func animateTextField(textField: UITextField, up: Bool){
         let lift = ChatViewController.chatKeyboardLift(
             keyboardHeight: keyboardHeight,
@@ -1423,7 +1502,8 @@ struct ChatKeyboardLift {
 /// `usesHeaderTitle`, `trimsMessage`, `usesIdentifiersMatch`,
 /// `dismissesChat`, `posts`, `reloadsTrades`, `filtersDates`,
 /// `replacesChat`, and `unwrapsJSON` stay false. Do not fold the lift
-/// frame into this value.
+/// frame into this value. Do not fold the appear/disappear observer
+/// identity into this value.
 struct ChatKeyboardHeight {
     let storesHeight: Bool
     let height: CGFloat?
@@ -1435,6 +1515,59 @@ struct ChatKeyboardHeight {
     let clampsHeight: Bool
     let usesTextField: Bool
     let resignsFirstResponder: Bool
+    let changesHeaderChrome: Bool
+    let changesRowHeight: Bool
+    let changesCellChrome: Bool
+    let groupsHours: Bool
+    let usesHeaderTitle: Bool
+    let trimsMessage: Bool
+    let usesIdentifiersMatch: Bool
+    let dismissesChat: Bool
+    let posts: Bool
+    let reloadsTrades: Bool
+    let filtersDates: Bool
+    let replacesChat: Bool
+    let unwrapsJSON: Bool
+}
+
+/// Keyboard observer around `viewWillAppear` / `viewWillDisappear`.
+/// `notificationName` is `UIKeyboardWillShow`. `selector` is
+/// `keyboardWillShow`. `addObject` stays nil. `removeObject` is the
+/// window argument, including nil. `objectsMatch` is true only when both
+/// objects are nil. `forcesMatchingObjects` stays false. There is no hide
+/// observer. `schedulesTimer` and `invalidatesTimer` stay false. Do not
+/// fold the lift frame or the height lookup into this value.
+struct ChatKeyboardObserver {
+    let notificationName: NSNotification.Name
+    let selector: Selector
+    let addObject: AnyObject?
+    let removeObject: AnyObject?
+    let objectsMatch: Bool
+    let addsOnAppear: Bool
+    let removesOnDisappear: Bool
+    let addsOnDisappear: Bool
+    let removesOnAppear: Bool
+    let addObjectIsNil: Bool
+    let removeObjectIsWindow: Bool
+    let usesWindowOnAdd: Bool
+    let forcesMatchingObjects: Bool
+    let rewritesNilWindow: Bool
+    let hardcodesWindow: Bool
+    let readsWindowFrame: Bool
+    let clampsWindow: Bool
+    let observesWillHide: Bool
+    let observesDidShow: Bool
+    let observesDidHide: Bool
+    let observesWillChangeFrame: Bool
+    let observesOrientation: Bool
+    let removesAllObservers: Bool
+    let readsUserInfo: Bool
+    let storesHeight: Bool
+    let animates: Bool
+    let changesLift: Bool
+    let schedulesTimer: Bool
+    let invalidatesTimer: Bool
+    let recordsAnalytics: Bool
     let changesHeaderChrome: Bool
     let changesRowHeight: Bool
     let changesCellChrome: Bool
