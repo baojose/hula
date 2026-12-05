@@ -60,7 +60,10 @@ class ChatViewController: UIViewController {
         
         
         
-        timer = Timer.scheduledTimer(timeInterval: 4, target: self, selector: #selector(self.refreshChat), userInfo: nil, repeats: true)
+        let refreshTimer = ChatViewController.chatRefreshTimer(phase: .didLoad)
+        if refreshTimer.schedules, let interval = refreshTimer.interval {
+            timer = Timer.scheduledTimer(timeInterval: interval, target: self, selector: refreshTimer.selector, userInfo: refreshTimer.userInfo, repeats: refreshTimer.repeats)
+        }
     }
 
     override func didReceiveMemoryWarning() {
@@ -74,8 +77,13 @@ class ChatViewController: UIViewController {
         let keyboardObserver = ChatViewController.chatKeyboardObserver(window: self.view.window)
         NotificationCenter.default.addObserver(self, selector: keyboardObserver.selector, name: keyboardObserver.notificationName, object: keyboardObserver.addObject)
         
-        timer.invalidate()
-        timer = Timer.scheduledTimer(timeInterval: 10, target: self, selector: #selector(self.refreshChat), userInfo: nil, repeats: true)
+        let refreshTimer = ChatViewController.chatRefreshTimer(phase: .willAppear)
+        if refreshTimer.invalidatesExisting {
+            timer.invalidate()
+        }
+        if refreshTimer.schedules, let interval = refreshTimer.interval {
+            timer = Timer.scheduledTimer(timeInterval: interval, target: self, selector: refreshTimer.selector, userInfo: refreshTimer.userInfo, repeats: refreshTimer.repeats)
+        }
         
         HLDataManager.sharedInstance.ga("chat")
     }
@@ -86,7 +94,13 @@ class ChatViewController: UIViewController {
         NotificationCenter.default.removeObserver(self, name: keyboardObserver.notificationName, object: keyboardObserver.removeObject)
         
         
-        timer.invalidate()
+        let refreshTimer = ChatViewController.chatRefreshTimer(phase: .willDisappear)
+        if refreshTimer.invalidatesExisting {
+            timer.invalidate()
+        }
+        if refreshTimer.schedules, let interval = refreshTimer.interval {
+            timer = Timer.scheduledTimer(timeInterval: interval, target: self, selector: refreshTimer.selector, userInfo: refreshTimer.userInfo, repeats: refreshTimer.repeats)
+        }
     }
 
     /*
@@ -780,9 +794,11 @@ extension ChatViewController: UITextFieldDelegate{
     /// orientation observer from `viewDidLoad`. Do not read userInfo. Do
     /// not store a height. Do not animate. Do not fold this into
     /// `chatKeyboardLift` or `chatKeyboardHeight`. The refresh timer stays
-    /// at the call site: `4` seconds in `viewDidLoad`, `10` seconds in
-    /// `viewWillAppear`, invalidate in `viewWillDisappear`. Do not fold
-    /// that timer in here. `ga("chat")` stays at the appear call site.
+    /// in `chatRefreshTimer`: `4` seconds in `viewDidLoad`, `10` seconds
+    /// in `viewWillAppear`, invalidate without a new timer in
+    /// `viewWillDisappear`. Do not fold that timer in here.
+    /// `schedulesTimer` and `invalidatesTimer` stay false. `ga("chat")`
+    /// stays at the appear call site.
     class func chatKeyboardObserver(window: UIWindow?) -> ChatKeyboardObserver {
         let addObject: AnyObject? = nil
         var storedWindow: AnyObject? = nil
@@ -841,6 +857,103 @@ extension ChatViewController: UITextFieldDelegate{
             replacesChat: false,
             unwrapsJSON: false
         )
+    }
+
+    /// Chat poll timer. `viewDidLoad` schedules `refreshChat` every `4`
+    /// seconds and does not invalidate first: the timer is not valid yet.
+    /// `viewWillAppear` invalidates that timer and schedules `refreshChat`
+    /// every `10` seconds. `viewWillDisappear` invalidates and does not
+    /// schedule another timer. Scheduled timers repeat, pass `userInfo`
+    /// nil, and use `Timer.scheduledTimer` on the default run loop. The
+    /// selector stays `refreshChat:` on the existing `refreshChat(forze:)`
+    /// method. Do not add a zero-argument overload. Do not fire
+    /// immediately. Do not use `0` or a negative interval. A second appear
+    /// still uses `10`; it does not stack on `4`. Do not fold this into
+    /// `chatKeyboardObserver`. That helper keeps `schedulesTimer` and
+    /// `invalidatesTimer` false. Do not move `ga("chat")` here.
+    /// `recordsAnalytics` stays false. Do not read a trade id. Do not trim.
+    /// Do not change header chrome, row height, cell chrome, the lift, or
+    /// the keyboard height lookup.
+    class func chatRefreshTimer(phase: ChatRefreshTimerPhase) -> ChatRefreshTimer {
+        let selector = #selector(ChatViewController.refreshChat(forze:))
+        func matchesInterval(_ value: TimeInterval?, _ expected: TimeInterval) -> Bool {
+            guard let value = value else {
+                return false
+            }
+            return value == expected
+        }
+        func decision(
+            phaseName: String,
+            interval: TimeInterval?,
+            schedules: Bool,
+            invalidatesExisting: Bool
+        ) -> ChatRefreshTimer {
+            return ChatRefreshTimer(
+                phaseName: phaseName,
+                interval: interval,
+                repeats: schedules,
+                selector: selector,
+                userInfo: nil,
+                schedules: schedules,
+                invalidatesExisting: invalidatesExisting,
+                reschedules: schedules && invalidatesExisting,
+                registersSelector: schedules,
+                passesUserInfo: false,
+                firesImmediately: false,
+                usesScheduledTimer: schedules,
+                usesCommonModes: false,
+                customizesTolerance: false,
+                hardcodesTarget: false,
+                usesLoadInterval: matchesInterval(interval, 4),
+                usesAppearInterval: matchesInterval(interval, 10),
+                recordsAnalytics: false,
+                analyticsName: nil,
+                changesKeyboardObserver: false,
+                readsTradeId: false,
+                trimsTradeId: false,
+                readsWindow: false,
+                readsUserInfo: false,
+                storesHeight: false,
+                animates: false,
+                changesLift: false,
+                changesHeaderChrome: false,
+                changesRowHeight: false,
+                changesCellChrome: false,
+                groupsHours: false,
+                usesHeaderTitle: false,
+                trimsMessage: false,
+                usesIdentifiersMatch: false,
+                dismissesChat: false,
+                posts: false,
+                reloadsTrades: false,
+                filtersDates: false,
+                replacesChat: false,
+                unwrapsJSON: false
+            )
+        }
+        switch phase {
+        case .didLoad:
+            return decision(
+                phaseName: "viewDidLoad",
+                interval: 4,
+                schedules: true,
+                invalidatesExisting: false
+            )
+        case .willAppear:
+            return decision(
+                phaseName: "viewWillAppear",
+                interval: 10,
+                schedules: true,
+                invalidatesExisting: true
+            )
+        case .willDisappear:
+            return decision(
+                phaseName: "viewWillDisappear",
+                interval: nil,
+                schedules: false,
+                invalidatesExisting: true
+            )
+        }
     }
 
     func animateTextField(textField: UITextField, up: Bool){
@@ -1535,8 +1648,9 @@ struct ChatKeyboardHeight {
 /// `keyboardWillShow`. `addObject` stays nil. `removeObject` is the
 /// window argument, including nil. `objectsMatch` is true only when both
 /// objects are nil. `forcesMatchingObjects` stays false. There is no hide
-/// observer. `schedulesTimer` and `invalidatesTimer` stay false. Do not
-/// fold the lift frame or the height lookup into this value.
+/// observer. `schedulesTimer` and `invalidatesTimer` stay false. The
+/// poll timer lives in `chatRefreshTimer`. Do not fold the lift frame
+/// or the height lookup into this value.
 struct ChatKeyboardObserver {
     let notificationName: NSNotification.Name
     let selector: Selector
@@ -1568,6 +1682,65 @@ struct ChatKeyboardObserver {
     let schedulesTimer: Bool
     let invalidatesTimer: Bool
     let recordsAnalytics: Bool
+    let changesHeaderChrome: Bool
+    let changesRowHeight: Bool
+    let changesCellChrome: Bool
+    let groupsHours: Bool
+    let usesHeaderTitle: Bool
+    let trimsMessage: Bool
+    let usesIdentifiersMatch: Bool
+    let dismissesChat: Bool
+    let posts: Bool
+    let reloadsTrades: Bool
+    let filtersDates: Bool
+    let replacesChat: Bool
+    let unwrapsJSON: Bool
+}
+
+/// Which chat lifecycle method is asking for the poll timer.
+/// `viewDidLoad` does not invalidate. `viewWillAppear` replaces the
+/// load timer. `viewWillDisappear` invalidates and does not reschedule.
+enum ChatRefreshTimerPhase {
+    case didLoad
+    case willAppear
+    case willDisappear
+}
+
+/// Chat poll schedule. `viewDidLoad` uses interval `4`, repeats, and
+/// does not invalidate. `viewWillAppear` invalidates, then uses
+/// interval `10` and repeats. `viewWillDisappear` invalidates, leaves
+/// `interval` nil, and does not schedule. `selector` is `refreshChat:`.
+/// `userInfo` stays nil. `recordsAnalytics` stays false. `ga("chat")`
+/// stays at the appear call site. `changesKeyboardObserver` stays false.
+/// Do not fold this into `ChatKeyboardObserver`.
+struct ChatRefreshTimer {
+    let phaseName: String
+    let interval: TimeInterval?
+    let repeats: Bool
+    let selector: Selector
+    let userInfo: AnyObject?
+    let schedules: Bool
+    let invalidatesExisting: Bool
+    let reschedules: Bool
+    let registersSelector: Bool
+    let passesUserInfo: Bool
+    let firesImmediately: Bool
+    let usesScheduledTimer: Bool
+    let usesCommonModes: Bool
+    let customizesTolerance: Bool
+    let hardcodesTarget: Bool
+    let usesLoadInterval: Bool
+    let usesAppearInterval: Bool
+    let recordsAnalytics: Bool
+    let analyticsName: String?
+    let changesKeyboardObserver: Bool
+    let readsTradeId: Bool
+    let trimsTradeId: Bool
+    let readsWindow: Bool
+    let readsUserInfo: Bool
+    let storesHeight: Bool
+    let animates: Bool
+    let changesLift: Bool
     let changesHeaderChrome: Bool
     let changesRowHeight: Bool
     let changesCellChrome: Bool
