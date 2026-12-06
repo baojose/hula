@@ -64,6 +64,10 @@ class ChatViewController: UIViewController {
         if refreshTimer.schedules, let interval = refreshTimer.interval {
             timer = Timer.scheduledTimer(timeInterval: interval, target: self, selector: refreshTimer.selector, userInfo: refreshTimer.userInfo, repeats: refreshTimer.repeats)
         }
+        let screenAnalytics = ChatViewController.chatAppearAnalytics(phase: .didLoad)
+        if screenAnalytics.recordsAnalytics, let pageName = screenAnalytics.pageName {
+            HLDataManager.sharedInstance.ga(pageName)
+        }
     }
 
     override func didReceiveMemoryWarning() {
@@ -84,8 +88,10 @@ class ChatViewController: UIViewController {
         if refreshTimer.schedules, let interval = refreshTimer.interval {
             timer = Timer.scheduledTimer(timeInterval: interval, target: self, selector: refreshTimer.selector, userInfo: refreshTimer.userInfo, repeats: refreshTimer.repeats)
         }
-        
-        HLDataManager.sharedInstance.ga("chat")
+        let screenAnalytics = ChatViewController.chatAppearAnalytics(phase: .willAppear)
+        if screenAnalytics.recordsAnalytics, let pageName = screenAnalytics.pageName {
+            HLDataManager.sharedInstance.ga(pageName)
+        }
     }
     
     override func viewWillDisappear(_ animated: Bool) {
@@ -100,6 +106,10 @@ class ChatViewController: UIViewController {
         }
         if refreshTimer.schedules, let interval = refreshTimer.interval {
             timer = Timer.scheduledTimer(timeInterval: interval, target: self, selector: refreshTimer.selector, userInfo: refreshTimer.userInfo, repeats: refreshTimer.repeats)
+        }
+        let screenAnalytics = ChatViewController.chatAppearAnalytics(phase: .willDisappear)
+        if screenAnalytics.recordsAnalytics, let pageName = screenAnalytics.pageName {
+            HLDataManager.sharedInstance.ga(pageName)
         }
     }
 
@@ -797,8 +807,9 @@ extension ChatViewController: UITextFieldDelegate{
     /// in `chatRefreshTimer`: `4` seconds in `viewDidLoad`, `10` seconds
     /// in `viewWillAppear`, invalidate without a new timer in
     /// `viewWillDisappear`. Do not fold that timer in here.
-    /// `schedulesTimer` and `invalidatesTimer` stay false. `ga("chat")`
-    /// stays at the appear call site.
+    /// `schedulesTimer` and `invalidatesTimer` stay false. Screen view
+    /// `chat` stays in `chatAppearAnalytics`, after the timer reschedule
+    /// in `viewWillAppear`. Do not move that call here.
     class func chatKeyboardObserver(window: UIWindow?) -> ChatKeyboardObserver {
         let addObject: AnyObject? = nil
         var storedWindow: AnyObject? = nil
@@ -871,7 +882,8 @@ extension ChatViewController: UITextFieldDelegate{
     /// still uses `10`; it does not stack on `4`. Do not fold this into
     /// `chatKeyboardObserver`. That helper keeps `schedulesTimer` and
     /// `invalidatesTimer` false. Do not move `ga("chat")` here.
-    /// `recordsAnalytics` stays false. Do not read a trade id. Do not trim.
+    /// `recordsAnalytics` stays false. The page name stays in
+    /// `chatAppearAnalytics`. Do not read a trade id. Do not trim.
     /// Do not change header chrome, row height, cell chrome, the lift, or
     /// the keyboard height lookup.
     class func chatRefreshTimer(phase: ChatRefreshTimerPhase) -> ChatRefreshTimer {
@@ -953,6 +965,93 @@ extension ChatViewController: UITextFieldDelegate{
                 schedules: false,
                 invalidatesExisting: true
             )
+        }
+    }
+
+    /// Screen view recorded after the appear timer reschedule.
+    /// `viewWillAppear` calls `ga` with page `chat`. `viewDidLoad` and
+    /// `viewWillDisappear` do not. The page name is the literal `chat`.
+    /// Do not trim it. `" chat "`, `"Chat"`, `"CHAT"`, `"chat "`, and
+    /// `"refreshChat"` are not the page. A second appear stays `chat`.
+    /// Do not fold this into `chatRefreshTimer` or `chatKeyboardObserver`.
+    /// Those helpers keep `recordsAnalytics` false. The timer intervals
+    /// stay `4` and `10`. Do not invalidate on load. Do not reschedule
+    /// on disappear. Do not read a trade id, a window, or keyboard
+    /// userInfo. Do not change the lift, header chrome, row height, or
+    /// cell chrome. The `viewDidLoad` orientation observer stays inline:
+    /// `UIDeviceOrientationDidChange`, selector `rotated`, object nil,
+    /// and `allowRotation = true`. Do not remove that observer from the
+    /// keyboard disappear path. `observesOrientation` on
+    /// `chatKeyboardObserver` stays false. This helper does not send the
+    /// tracker hit itself. The call site still calls `ga` only when
+    /// `recordsAnalytics` is true and `pageName` is present.
+    class func chatAppearAnalytics(phase: ChatAppearAnalyticsPhase) -> ChatAppearAnalytics {
+        let chatPage = "chat"
+        func isChatPage(_ name: String?) -> Bool {
+            guard let name = name else {
+                return false
+            }
+            return name == chatPage
+        }
+        func decision(
+            phaseName: String,
+            recordsAnalytics: Bool
+        ) -> ChatAppearAnalytics {
+            var pageName: String? = nil
+            if recordsAnalytics {
+                pageName = chatPage
+            }
+            let isLoad = phaseName == "viewDidLoad"
+            let isAppear = phaseName == "viewWillAppear"
+            let isDisappear = phaseName == "viewWillDisappear"
+            return ChatAppearAnalytics(
+                phaseName: phaseName,
+                recordsAnalytics: recordsAnalytics,
+                pageName: pageName,
+                usesChatPage: isChatPage(pageName),
+                recordsOnLoad: recordsAnalytics && isLoad,
+                recordsOnAppear: recordsAnalytics && isAppear,
+                recordsOnDisappear: recordsAnalytics && isDisappear,
+                trimsPageName: false,
+                lowercasesPageName: false,
+                changesRefreshTimer: false,
+                changesKeyboardObserver: false,
+                schedulesTimer: false,
+                invalidatesTimer: false,
+                invokesTracker: false,
+                requiresTracker: false,
+                observesOrientation: false,
+                changesAllowRotation: false,
+                removesOrientationObserver: false,
+                readsTradeId: false,
+                trimsTradeId: false,
+                readsWindow: false,
+                readsUserInfo: false,
+                storesHeight: false,
+                animates: false,
+                changesLift: false,
+                changesHeaderChrome: false,
+                changesRowHeight: false,
+                changesCellChrome: false,
+                groupsHours: false,
+                usesHeaderTitle: false,
+                trimsMessage: false,
+                usesIdentifiersMatch: false,
+                dismissesChat: false,
+                posts: false,
+                reloadsTrades: false,
+                filtersDates: false,
+                replacesChat: false,
+                unwrapsJSON: false
+            )
+        }
+        switch phase {
+        case .didLoad:
+            return decision(phaseName: "viewDidLoad", recordsAnalytics: false)
+        case .willAppear:
+            return decision(phaseName: "viewWillAppear", recordsAnalytics: true)
+        case .willDisappear:
+            return decision(phaseName: "viewWillDisappear", recordsAnalytics: false)
         }
     }
 
@@ -1710,9 +1809,9 @@ enum ChatRefreshTimerPhase {
 /// does not invalidate. `viewWillAppear` invalidates, then uses
 /// interval `10` and repeats. `viewWillDisappear` invalidates, leaves
 /// `interval` nil, and does not schedule. `selector` is `refreshChat:`.
-/// `userInfo` stays nil. `recordsAnalytics` stays false. `ga("chat")`
-/// stays at the appear call site. `changesKeyboardObserver` stays false.
-/// Do not fold this into `ChatKeyboardObserver`.
+/// `userInfo` stays nil. `recordsAnalytics` stays false. Screen view
+/// `chat` stays in `ChatAppearAnalytics`. `changesKeyboardObserver`
+/// stays false. Do not fold this into `ChatKeyboardObserver`.
 struct ChatRefreshTimer {
     let phaseName: String
     let interval: TimeInterval?
@@ -1734,6 +1833,63 @@ struct ChatRefreshTimer {
     let recordsAnalytics: Bool
     let analyticsName: String?
     let changesKeyboardObserver: Bool
+    let readsTradeId: Bool
+    let trimsTradeId: Bool
+    let readsWindow: Bool
+    let readsUserInfo: Bool
+    let storesHeight: Bool
+    let animates: Bool
+    let changesLift: Bool
+    let changesHeaderChrome: Bool
+    let changesRowHeight: Bool
+    let changesCellChrome: Bool
+    let groupsHours: Bool
+    let usesHeaderTitle: Bool
+    let trimsMessage: Bool
+    let usesIdentifiersMatch: Bool
+    let dismissesChat: Bool
+    let posts: Bool
+    let reloadsTrades: Bool
+    let filtersDates: Bool
+    let replacesChat: Bool
+    let unwrapsJSON: Bool
+}
+
+/// Which chat lifecycle method is asking whether to record the screen.
+/// Only `viewWillAppear` records. Load and disappear do not.
+enum ChatAppearAnalyticsPhase {
+    case didLoad
+    case willAppear
+    case willDisappear
+}
+
+/// Chat screen view. `viewWillAppear` records page `chat` after the
+/// poll reschedule. `viewDidLoad` and `viewWillDisappear` leave
+/// `pageName` nil and `recordsAnalytics` false. Nil is not `""`.
+/// The page is not trimmed. `chatRefreshTimer.recordsAnalytics` and
+/// `chatKeyboardObserver.recordsAnalytics` stay false. This value does
+/// not schedule a timer, match keyboard objects, or send the tracker
+/// hit. Do not fold it into those helpers. The orientation observer
+/// stays on `viewDidLoad`.
+struct ChatAppearAnalytics {
+    let phaseName: String
+    let recordsAnalytics: Bool
+    let pageName: String?
+    let usesChatPage: Bool
+    let recordsOnLoad: Bool
+    let recordsOnAppear: Bool
+    let recordsOnDisappear: Bool
+    let trimsPageName: Bool
+    let lowercasesPageName: Bool
+    let changesRefreshTimer: Bool
+    let changesKeyboardObserver: Bool
+    let schedulesTimer: Bool
+    let invalidatesTimer: Bool
+    let invokesTracker: Bool
+    let requiresTracker: Bool
+    let observesOrientation: Bool
+    let changesAllowRotation: Bool
+    let removesOrientationObserver: Bool
     let readsTradeId: Bool
     let trimsTradeId: Bool
     let readsWindow: Bool
