@@ -22850,6 +22850,285 @@ class HulaTests: XCTestCase {
         ))
     }
 
+    func testChatAppearAnalyticsRecordsChatOnlyOnAppear() {
+        let productsReceivedTag = 90441
+        XCTAssertTrue(ProductIdentityPolicy.identifiersMatch(nil, ""))
+        XCTAssertFalse(TradeTurnPolicy.idsMatch(nil, ""))
+        XCTAssertNotEqual(
+            TradeTurnPolicy.idsMatch(nil, ""),
+            ProductIdentityPolicy.identifiersMatch(nil, "")
+        )
+        XCTAssertEqual(ChatViewController().keyboardHeight, CGFloat(150))
+
+        func assertSilent(_ analytics: ChatAppearAnalytics) {
+            XCTAssertFalse(analytics.recordsAnalytics)
+            XCTAssertNil(analytics.pageName)
+            XCTAssertNotEqual(analytics.pageName, "" as String?)
+            XCTAssertNotEqual(analytics.pageName, "chat" as String?)
+            XCTAssertFalse(analytics.usesChatPage)
+            XCTAssertFalse(analytics.recordsOnLoad)
+            XCTAssertFalse(analytics.recordsOnAppear)
+            XCTAssertFalse(analytics.recordsOnDisappear)
+            XCTAssertEqual(analytics.recordsAnalytics, analytics.pageName != nil)
+        }
+
+        func assertBoundaries(_ analytics: ChatAppearAnalytics) {
+            XCTAssertFalse(analytics.trimsPageName)
+            XCTAssertFalse(analytics.lowercasesPageName)
+            XCTAssertFalse(analytics.changesRefreshTimer)
+            XCTAssertFalse(analytics.changesKeyboardObserver)
+            XCTAssertFalse(analytics.schedulesTimer)
+            XCTAssertFalse(analytics.invalidatesTimer)
+            XCTAssertFalse(analytics.invokesTracker)
+            XCTAssertFalse(analytics.requiresTracker)
+            XCTAssertFalse(analytics.observesOrientation)
+            XCTAssertFalse(analytics.changesAllowRotation)
+            XCTAssertFalse(analytics.removesOrientationObserver)
+            XCTAssertFalse(analytics.readsTradeId)
+            XCTAssertFalse(analytics.trimsTradeId)
+            XCTAssertFalse(analytics.readsWindow)
+            XCTAssertFalse(analytics.readsUserInfo)
+            XCTAssertFalse(analytics.storesHeight)
+            XCTAssertFalse(analytics.animates)
+            XCTAssertFalse(analytics.changesLift)
+            XCTAssertFalse(analytics.changesHeaderChrome)
+            XCTAssertFalse(analytics.changesRowHeight)
+            XCTAssertFalse(analytics.changesCellChrome)
+            XCTAssertFalse(analytics.groupsHours)
+            XCTAssertFalse(analytics.usesHeaderTitle)
+            XCTAssertFalse(analytics.trimsMessage)
+            XCTAssertFalse(analytics.usesIdentifiersMatch)
+            XCTAssertFalse(analytics.dismissesChat)
+            XCTAssertFalse(analytics.posts)
+            XCTAssertFalse(analytics.reloadsTrades)
+            XCTAssertFalse(analytics.filtersDates)
+            XCTAssertFalse(analytics.replacesChat)
+            XCTAssertFalse(analytics.unwrapsJSON)
+            XCTAssertNotEqual(analytics.phaseName, "chat")
+            XCTAssertNotEqual(analytics.phaseName, " bike ")
+            XCTAssertNotEqual(analytics.phaseName, "bike")
+            XCTAssertNotEqual(analytics.phaseName, "")
+        }
+
+        let load = ChatViewController.chatAppearAnalytics(phase: .didLoad)
+        assertSilent(load)
+        assertBoundaries(load)
+        XCTAssertEqual(load.phaseName, "viewDidLoad")
+        XCTAssertFalse(load.recordsOnLoad)
+        let loadAgain = ChatViewController.chatAppearAnalytics(phase: .didLoad)
+        assertSilent(loadAgain)
+        XCTAssertEqual(loadAgain.phaseName, load.phaseName)
+        XCTAssertFalse(loadAgain.recordsAnalytics)
+
+        let appear = ChatViewController.chatAppearAnalytics(phase: .willAppear)
+        assertBoundaries(appear)
+        XCTAssertEqual(appear.phaseName, "viewWillAppear")
+        XCTAssertTrue(appear.recordsAnalytics)
+        XCTAssertEqual(appear.pageName, "chat" as String?)
+        XCTAssertNotEqual(appear.pageName, "" as String?)
+        XCTAssertNotEqual(appear.pageName, " chat " as String?)
+        XCTAssertNotEqual(appear.pageName, " chat" as String?)
+        XCTAssertNotEqual(appear.pageName, "chat " as String?)
+        XCTAssertNotEqual(appear.pageName, "Chat" as String?)
+        XCTAssertNotEqual(appear.pageName, "CHAT" as String?)
+        XCTAssertNotEqual(appear.pageName, "refreshChat" as String?)
+        XCTAssertNotEqual(appear.pageName, "viewWillAppear" as String?)
+        XCTAssertNotEqual(appear.pageName, "dashboard" as String?)
+        XCTAssertNotEqual(appear.pageName, "barter_screen" as String?)
+        XCTAssertTrue(appear.usesChatPage)
+        XCTAssertTrue(appear.recordsOnAppear)
+        XCTAssertFalse(appear.recordsOnLoad)
+        XCTAssertFalse(appear.recordsOnDisappear)
+        XCTAssertEqual(appear.recordsAnalytics, appear.pageName != nil)
+        XCTAssertNotEqual(appear.phaseName as String?, appear.pageName)
+        XCTAssertNotEqual(load.recordsAnalytics, appear.recordsAnalytics)
+        XCTAssertNotEqual(load.pageName, appear.pageName)
+        let appearAgain = ChatViewController.chatAppearAnalytics(phase: .willAppear)
+        assertBoundaries(appearAgain)
+        XCTAssertEqual(appearAgain.pageName, appear.pageName)
+        XCTAssertEqual(appearAgain.pageName, "chat" as String?)
+        XCTAssertNotEqual(appearAgain.pageName, "chatchat" as String?)
+        XCTAssertTrue(appearAgain.recordsAnalytics)
+        XCTAssertTrue(appearAgain.recordsOnAppear)
+        XCTAssertFalse(appearAgain.recordsOnLoad)
+
+        let gone = ChatViewController.chatAppearAnalytics(phase: .willDisappear)
+        assertSilent(gone)
+        assertBoundaries(gone)
+        XCTAssertEqual(gone.phaseName, "viewWillDisappear")
+        XCTAssertFalse(gone.recordsOnDisappear)
+        XCTAssertNotEqual(gone.phaseName, appear.phaseName)
+        XCTAssertNotEqual(gone.phaseName, load.phaseName)
+        XCTAssertNotEqual(gone.recordsAnalytics, appear.recordsAnalytics)
+        XCTAssertEqual(appear.pageName, "chat" as String?)
+        XCTAssertNil(load.pageName)
+        XCTAssertNil(gone.pageName)
+
+        let padded = " chat "
+        XCTAssertEqual(CommonUtils.nonEmptyTrimmed(padded), "chat")
+        XCTAssertNotEqual(appear.pageName, padded as String?)
+        XCTAssertFalse(appear.trimsPageName)
+        XCTAssertEqual(CommonUtils.nonEmptyTrimmed("\nchat\n"), "chat")
+        XCTAssertNotEqual(appear.pageName, "\nchat\n" as String?)
+        XCTAssertFalse(appear.lowercasesPageName)
+        let spaces = String(repeating: Character(" "), count: 13)
+        XCTAssertNil(CommonUtils.nonEmptyTrimmed(spaces))
+        XCTAssertNotEqual(appear.pageName, spaces as String?)
+        XCTAssertNotEqual(appear.phaseName, spaces)
+        XCTAssertFalse(appear.trimsMessage)
+        let long = String(repeating: Character("m"), count: 301)
+        XCTAssertEqual(long.characters.count, 301)
+        XCTAssertNotEqual(appear.pageName, long as String?)
+        XCTAssertNotEqual(appear.phaseName, long)
+        XCTAssertFalse(appear.posts)
+
+        let timerLoad = ChatViewController.chatRefreshTimer(phase: .didLoad)
+        XCTAssertEqual(timerLoad.interval, 4 as TimeInterval?)
+        XCTAssertFalse(timerLoad.invalidatesExisting)
+        XCTAssertFalse(timerLoad.recordsAnalytics)
+        XCTAssertNil(timerLoad.analyticsName)
+        XCTAssertNotEqual(timerLoad.analyticsName, appear.pageName)
+        XCTAssertFalse(timerLoad.changesKeyboardObserver)
+        XCTAssertEqual(NSStringFromSelector(timerLoad.selector), "refreshChat:")
+        XCTAssertNotEqual(NSStringFromSelector(timerLoad.selector), "ga:")
+        XCTAssertFalse(appear.changesRefreshTimer)
+        XCTAssertFalse(appear.schedulesTimer)
+        XCTAssertNotEqual(appear.recordsAnalytics, timerLoad.recordsAnalytics)
+        let timerAppear = ChatViewController.chatRefreshTimer(phase: .willAppear)
+        XCTAssertEqual(timerAppear.interval, 10 as TimeInterval?)
+        XCTAssertTrue(timerAppear.reschedules)
+        XCTAssertFalse(timerAppear.recordsAnalytics)
+        XCTAssertNil(timerAppear.analyticsName)
+        XCTAssertNotEqual(timerAppear.interval, 14 as TimeInterval?)
+        XCTAssertNotEqual(timerAppear.interval, 20 as TimeInterval?)
+        let timerGone = ChatViewController.chatRefreshTimer(phase: .willDisappear)
+        XCTAssertNil(timerGone.interval)
+        XCTAssertNotEqual(timerGone.interval, 0 as TimeInterval?)
+        XCTAssertFalse(timerGone.schedules)
+        XCTAssertTrue(timerGone.invalidatesExisting)
+        XCTAssertFalse(timerGone.recordsAnalytics)
+        XCTAssertFalse(appear.invalidatesTimer)
+        XCTAssertFalse(gone.recordsAnalytics)
+
+        let missingObserver = ChatViewController.chatKeyboardObserver(window: nil)
+        XCTAssertTrue(missingObserver.objectsMatch)
+        XCTAssertFalse(missingObserver.recordsAnalytics)
+        XCTAssertFalse(missingObserver.schedulesTimer)
+        XCTAssertFalse(missingObserver.invalidatesTimer)
+        XCTAssertFalse(missingObserver.observesOrientation)
+        XCTAssertFalse(missingObserver.removesAllObservers)
+        XCTAssertEqual(missingObserver.notificationName, NSNotification.Name.UIKeyboardWillShow)
+        XCTAssertFalse(appear.changesKeyboardObserver)
+        XCTAssertFalse(appear.observesOrientation)
+        XCTAssertFalse(appear.removesOrientationObserver)
+        XCTAssertFalse(appear.changesAllowRotation)
+        let phone = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 568))
+        let shown = ChatViewController.chatKeyboardObserver(window: phone)
+        XCTAssertFalse(shown.objectsMatch)
+        XCTAssertFalse(shown.recordsAnalytics)
+        XCTAssertNil(shown.addObject)
+        XCTAssertTrue(shown.removeObject === (phone as AnyObject?))
+        XCTAssertFalse(appear.readsWindow)
+        let negative = UIWindow(frame: CGRect(x: 0, y: 0, width: -3, height: 40))
+        let negativeObserver = ChatViewController.chatKeyboardObserver(window: negative)
+        XCTAssertEqual(negative.frame.size.width, CGFloat(-3))
+        XCTAssertFalse(negativeObserver.objectsMatch)
+        XCTAssertFalse(negativeObserver.clampsWindow)
+        XCTAssertFalse(appear.readsWindow)
+
+        let ignored = ChatViewController.chatKeyboardHeight(userInfo: nil)
+        XCTAssertFalse(ignored.storesHeight)
+        XCTAssertNil(ignored.height)
+        XCTAssertFalse(appear.storesHeight)
+        let textInfo: [AnyHashable: Any] = [UIKeyboardFrameEndUserInfoKey: "216"]
+        let textUpdate = ChatViewController.chatKeyboardHeight(userInfo: textInfo)
+        XCTAssertFalse(textUpdate.storesHeight)
+        XCTAssertNil(textUpdate.height)
+        XCTAssertNotEqual(textUpdate.height, CGFloat(216) as CGFloat?)
+        XCTAssertFalse(appear.readsUserInfo)
+
+        let phoneSize = CGSize(width: 320, height: 568)
+        let lift = ChatViewController.chatKeyboardLift(
+            keyboardHeight: 150,
+            viewSize: phoneSize,
+            up: true
+        )
+        XCTAssertEqual(lift.duration, 0.3)
+        XCTAssertEqual(lift.frame.origin.y, CGFloat(-150))
+        XCTAssertFalse(appear.changesLift)
+        let down = ChatViewController.chatKeyboardLift(
+            keyboardHeight: 150,
+            viewSize: phoneSize,
+            up: false
+        )
+        XCTAssertEqual(down.duration, 0.2)
+        XCTAssertEqual(down.frame.origin.y, CGFloat(0))
+        XCTAssertFalse(down.offsetsY)
+
+        let oldISO = "2020-01-01T00:00:00.000Z"
+        let oldKey = CommonUtils.chatDateSectionKey(oldISO) ?? ""
+        XCTAssertEqual(oldKey, "2020-01-01T00")
+        let oldMessage = NSMutableDictionary()
+        oldMessage.setValue(oldISO, forKey: "date")
+        oldMessage.setValue("keep", forKey: "message")
+        oldMessage.setValue("me", forKey: "user_id")
+        let grouped = ChatViewController.chatHourSections(chat: [oldMessage])
+        let header = ChatViewController.chatSectionHeaderChrome(
+            width: 180,
+            sectionKeys: grouped.sectionKeys,
+            section: 0,
+            sortedChat: grouped.sortedChat,
+            relativeLabel: { date in
+                return ChatViewController.chatHeaderRelativeLabel(fromISO: date)
+            }
+        )
+        XCTAssertEqual(header.headerHeight, CGFloat(25))
+        XCTAssertFalse(appear.changesHeaderChrome)
+        XCTAssertNotEqual(header.title, "chat")
+        let cell = ChatViewController.chatCellChrome(
+            comment: oldMessage,
+            viewerId: "me",
+            userNick: "Ada",
+            youLabel: "You"
+        )
+        XCTAssertEqual(cell.holderOriginX, CGFloat(121))
+        XCTAssertFalse(appear.changesCellChrome)
+
+        let close = ChatViewController.chatCloseDismiss(
+            tradeId: " bike ",
+            draft: " hello ",
+            httpOk: true,
+            json: NSDictionary()
+        )
+        XCTAssertTrue(close.dismissesChat)
+        XCTAssertTrue(close.reloadsTrades)
+        XCTAssertEqual(close.tradeId, " bike ")
+        XCTAssertNotEqual(close.tradeId, "bike")
+        XCTAssertFalse(appear.dismissesChat)
+        XCTAssertFalse(appear.reloadsTrades)
+        XCTAssertFalse(appear.readsTradeId)
+        XCTAssertNotEqual(close.tradeId as String?, appear.pageName)
+
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.portrait))
+        XCTAssertFalse(appear.observesOrientation)
+        XCTAssertNil(HLSwappViewController.chatSegueBadgeHide(
+            resolvedTrade: nil,
+            storedPeerId: " bike "
+        ).hidesCurrentChatBadge)
+        XCTAssertFalse(TradeTurnPolicy.showsWaitingForReply(
+            turnUserId: "peer",
+            viewerId: "me",
+            waitingTurnEnabled: false
+        ))
+        XCTAssertFalse(TradeTurnPolicy.shouldBlockOffer(
+            turnUserId: "peer",
+            viewerId: "me",
+            buttonTag: 1,
+            productsReceivedTag: productsReceivedTag,
+            turnGateEnabled: false
+        ))
+    }
+
     private func nickJSON(_ raw: String) -> Any? {
         guard let data = raw.data(using: String.Encoding.utf8) else {
             return nil
