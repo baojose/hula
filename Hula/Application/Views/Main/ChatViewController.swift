@@ -53,12 +53,17 @@ class ChatViewController: UIViewController {
         let tapper = UITapGestureRecognizer(target: self, action:#selector(endEditing))
         view.addGestureRecognizer(tapper)
         
-        NotificationCenter.default.addObserver(self, selector: #selector(self.rotated), name: NSNotification.Name.UIDeviceOrientationDidChange, object: nil)
-        
-        let appDelegate = UIApplication.shared.delegate as! AppDelegate
-        appDelegate.allowRotation = true
-        
-        
+        let orientation = ChatViewController.chatOrientationObserver(phase: .didLoad)
+        if orientation.addsObserver {
+            NotificationCenter.default.addObserver(self, selector: orientation.selector, name: orientation.notificationName, object: orientation.object)
+        }
+        if orientation.removesObserver {
+            NotificationCenter.default.removeObserver(self, name: orientation.notificationName, object: orientation.removeObject)
+        }
+        if orientation.setsAllowRotation, let enabled = orientation.allowRotation {
+            let appDelegate = UIApplication.shared.delegate as! AppDelegate
+            appDelegate.allowRotation = enabled
+        }
         
         let refreshTimer = ChatViewController.chatRefreshTimer(phase: .didLoad)
         if refreshTimer.schedules, let interval = refreshTimer.interval {
@@ -81,6 +86,18 @@ class ChatViewController: UIViewController {
         let keyboardObserver = ChatViewController.chatKeyboardObserver(window: self.view.window)
         NotificationCenter.default.addObserver(self, selector: keyboardObserver.selector, name: keyboardObserver.notificationName, object: keyboardObserver.addObject)
         
+        let orientation = ChatViewController.chatOrientationObserver(phase: .willAppear)
+        if orientation.addsObserver {
+            NotificationCenter.default.addObserver(self, selector: orientation.selector, name: orientation.notificationName, object: orientation.object)
+        }
+        if orientation.removesObserver {
+            NotificationCenter.default.removeObserver(self, name: orientation.notificationName, object: orientation.removeObject)
+        }
+        if orientation.setsAllowRotation, let enabled = orientation.allowRotation {
+            let appDelegate = UIApplication.shared.delegate as! AppDelegate
+            appDelegate.allowRotation = enabled
+        }
+
         let refreshTimer = ChatViewController.chatRefreshTimer(phase: .willAppear)
         if refreshTimer.invalidatesExisting {
             timer.invalidate()
@@ -99,6 +116,17 @@ class ChatViewController: UIViewController {
         let keyboardObserver = ChatViewController.chatKeyboardObserver(window: self.view.window)
         NotificationCenter.default.removeObserver(self, name: keyboardObserver.notificationName, object: keyboardObserver.removeObject)
         
+        let orientation = ChatViewController.chatOrientationObserver(phase: .willDisappear)
+        if orientation.addsObserver {
+            NotificationCenter.default.addObserver(self, selector: orientation.selector, name: orientation.notificationName, object: orientation.object)
+        }
+        if orientation.removesObserver {
+            NotificationCenter.default.removeObserver(self, name: orientation.notificationName, object: orientation.removeObject)
+        }
+        if orientation.setsAllowRotation, let enabled = orientation.allowRotation {
+            let appDelegate = UIApplication.shared.delegate as! AppDelegate
+            appDelegate.allowRotation = enabled
+        }
         
         let refreshTimer = ChatViewController.chatRefreshTimer(phase: .willDisappear)
         if refreshTimer.invalidatesExisting {
@@ -801,8 +829,10 @@ extension ChatViewController: UITextFieldDelegate{
     /// Do not pass nil on remove in order to force a match. There is no
     /// `UIKeyboardWillHide`, did-show, did-hide, or frame-change observer.
     /// This is not `removeObserver(self)` and does not remove the
-    /// orientation observer from `viewDidLoad`. Do not read userInfo. Do
-    /// not store a height. Do not animate. Do not fold this into
+    /// orientation observer. That registration is `chatOrientationObserver`
+    /// on `viewDidLoad` only. Disappear still does not remove it. Do not
+    /// fold that observer in here. `observesOrientation` stays false. Do
+    /// not read userInfo. Do not store a height. Do not animate. Do not fold this into
     /// `chatKeyboardLift` or `chatKeyboardHeight`. The refresh timer stays
     /// in `chatRefreshTimer`: `4` seconds in `viewDidLoad`, `10` seconds
     /// in `viewWillAppear`, invalidate without a new timer in
@@ -978,10 +1008,13 @@ extension ChatViewController: UITextFieldDelegate{
     /// stay `4` and `10`. Do not invalidate on load. Do not reschedule
     /// on disappear. Do not read a trade id, a window, or keyboard
     /// userInfo. Do not change the lift, header chrome, row height, or
-    /// cell chrome. The `viewDidLoad` orientation observer stays inline:
-    /// `UIDeviceOrientationDidChange`, selector `rotated`, object nil,
-    /// and `allowRotation = true`. Do not remove that observer from the
-    /// keyboard disappear path. `observesOrientation` on
+    /// cell chrome. The orientation observer is `chatOrientationObserver`.
+    /// Do not fold it here. `observesOrientation` stays false.
+    /// `changesAllowRotation` and `removesOrientationObserver` stay false.
+    /// `viewDidLoad` still adds `UIDeviceOrientationDidChange` with
+    /// selector `rotated` and object nil, and sets `allowRotation` true.
+    /// Disappear still does not remove that observer and does not set
+    /// `allowRotation` back to false. `observesOrientation` on
     /// `chatKeyboardObserver` stays false. This helper does not send the
     /// tracker hit itself. The call site still calls `ga` only when
     /// `recordsAnalytics` is true and `pageName` is present.
@@ -1052,6 +1085,128 @@ extension ChatViewController: UITextFieldDelegate{
             return decision(phaseName: "viewWillAppear", recordsAnalytics: true)
         case .willDisappear:
             return decision(phaseName: "viewWillDisappear", recordsAnalytics: false)
+        }
+    }
+
+    /// Device-orientation registration for the chat screen.
+    /// `viewDidLoad` adds `UIDeviceOrientationDidChange` with selector
+    /// `rotated` and object nil, then sets `allowRotation` true. That
+    /// true value is what `AppDelegate` compares with `== true` to allow
+    /// `.allButUpsideDown`. `viewWillAppear` does not add, remove, or
+    /// write the flag. `viewWillDisappear` does not remove the observer
+    /// and does not set `allowRotation` back to false. Nil is not false.
+    /// Do not pass the window on add. Do not pass nil on remove. A nil
+    /// object is the notification object, not `identifiersMatch(nil, "")`.
+    /// The selector is `rotated`, not `rotated:`. Do not invoke `rotated`.
+    /// `rotated()` stays empty, and `shouldAutoDismissForOrientation`
+    /// stays false for portrait and landscape. Do not fold this into
+    /// `chatAppearAnalytics` or `chatKeyboardObserver`. Both keep
+    /// `observesOrientation` false. Do not record `chat`. Do not change
+    /// the 4-second or 10-second poll. A second load stays the same name
+    /// and stays enabled. It does not concatenate the notification name.
+    class func chatOrientationObserver(phase: ChatOrientationObserverPhase) -> ChatOrientationObserver {
+        let name = NSNotification.Name.UIDeviceOrientationDidChange
+        let selector = #selector(ChatViewController.rotated)
+        func decision(
+            phaseName: String,
+            addsObserver: Bool,
+            setsAllowRotation: Bool
+        ) -> ChatOrientationObserver {
+            let isLoad = phaseName == "viewDidLoad"
+            let isAppear = phaseName == "viewWillAppear"
+            let isDisappear = phaseName == "viewWillDisappear"
+            var allow: Bool? = nil
+            var mask: UIInterfaceOrientationMask? = nil
+            if setsAllowRotation {
+                allow = true
+                mask = UIInterfaceOrientationMask.allButUpsideDown
+            }
+            var usesMask = false
+            if let mask = mask {
+                usesMask = mask.rawValue == UIInterfaceOrientationMask.allButUpsideDown.rawValue
+            }
+            return ChatOrientationObserver(
+                phaseName: phaseName,
+                notificationName: name,
+                selector: selector,
+                object: nil,
+                removeObject: nil,
+                addsObserver: addsObserver,
+                removesObserver: false,
+                addsOnLoad: addsObserver && isLoad,
+                addsOnAppear: addsObserver && isAppear,
+                addsOnDisappear: addsObserver && isDisappear,
+                removesOnLoad: false,
+                removesOnAppear: false,
+                removesOnDisappear: false,
+                addObjectIsNil: true,
+                usesWindow: false,
+                readsWindow: false,
+                passesNilToRemove: false,
+                removesAllObservers: false,
+                setsAllowRotation: setsAllowRotation,
+                allowRotation: allow,
+                orientationMask: mask,
+                usesAllButUpsideDown: usesMask,
+                restoresPortrait: false,
+                treatsNilAsEnabled: false,
+                observesOrientation: addsObserver,
+                registersSelector: addsObserver,
+                invokesHandler: false,
+                dismissesChat: false,
+                changesAutoDismiss: false,
+                dismissesOnPortrait: false,
+                dismissesOnLandscape: false,
+                trimsNotificationName: false,
+                lowercasesNotificationName: false,
+                trimsSelector: false,
+                lowercasesSelector: false,
+                recordsAnalytics: false,
+                pageName: nil,
+                changesAppearAnalytics: false,
+                changesKeyboardObserver: false,
+                changesRefreshTimer: false,
+                schedulesTimer: false,
+                invalidatesTimer: false,
+                readsTradeId: false,
+                trimsTradeId: false,
+                readsUserInfo: false,
+                storesHeight: false,
+                animates: false,
+                changesLift: false,
+                changesHeaderChrome: false,
+                changesRowHeight: false,
+                changesCellChrome: false,
+                groupsHours: false,
+                usesHeaderTitle: false,
+                trimsMessage: false,
+                usesIdentifiersMatch: false,
+                posts: false,
+                reloadsTrades: false,
+                filtersDates: false,
+                replacesChat: false,
+                unwrapsJSON: false
+            )
+        }
+        switch phase {
+        case .didLoad:
+            return decision(
+                phaseName: "viewDidLoad",
+                addsObserver: true,
+                setsAllowRotation: true
+            )
+        case .willAppear:
+            return decision(
+                phaseName: "viewWillAppear",
+                addsObserver: false,
+                setsAllowRotation: false
+            )
+        case .willDisappear:
+            return decision(
+                phaseName: "viewWillDisappear",
+                addsObserver: false,
+                setsAllowRotation: false
+            )
         }
     }
 
@@ -1870,7 +2025,7 @@ enum ChatAppearAnalyticsPhase {
 /// `chatKeyboardObserver.recordsAnalytics` stay false. This value does
 /// not schedule a timer, match keyboard objects, or send the tracker
 /// hit. Do not fold it into those helpers. The orientation observer
-/// stays on `viewDidLoad`.
+/// is `ChatOrientationObserver` and stays off this value.
 struct ChatAppearAnalytics {
     let phaseName: String
     let recordsAnalytics: Bool
@@ -1905,6 +2060,86 @@ struct ChatAppearAnalytics {
     let trimsMessage: Bool
     let usesIdentifiersMatch: Bool
     let dismissesChat: Bool
+    let posts: Bool
+    let reloadsTrades: Bool
+    let filtersDates: Bool
+    let replacesChat: Bool
+    let unwrapsJSON: Bool
+}
+
+/// Which chat lifecycle method is asking about device orientation.
+/// Only `viewDidLoad` registers. Appear and disappear do not.
+enum ChatOrientationObserverPhase {
+    case didLoad
+    case willAppear
+    case willDisappear
+}
+
+/// Chat orientation observer. `viewDidLoad` adds
+/// `UIDeviceOrientationDidChange`, selector `rotated`, object nil, and
+/// sets `allowRotation` true so the app mask is `.allButUpsideDown`.
+/// `viewWillAppear` and `viewWillDisappear` leave `allowRotation` nil.
+/// Nil is not false, and disappear does not restore `.portrait`.
+/// `removesObserver` stays false on every phase, including disappear.
+/// Do not pass nil to `removeObserver`. `chatAppearAnalytics` and
+/// `chatKeyboardObserver` keep `observesOrientation` false. This value
+/// does not call `rotated()` and does not dismiss.
+struct ChatOrientationObserver {
+    let phaseName: String
+    let notificationName: NSNotification.Name
+    let selector: Selector
+    let object: AnyObject?
+    let removeObject: AnyObject?
+    let addsObserver: Bool
+    let removesObserver: Bool
+    let addsOnLoad: Bool
+    let addsOnAppear: Bool
+    let addsOnDisappear: Bool
+    let removesOnLoad: Bool
+    let removesOnAppear: Bool
+    let removesOnDisappear: Bool
+    let addObjectIsNil: Bool
+    let usesWindow: Bool
+    let readsWindow: Bool
+    let passesNilToRemove: Bool
+    let removesAllObservers: Bool
+    let setsAllowRotation: Bool
+    let allowRotation: Bool?
+    let orientationMask: UIInterfaceOrientationMask?
+    let usesAllButUpsideDown: Bool
+    let restoresPortrait: Bool
+    let treatsNilAsEnabled: Bool
+    let observesOrientation: Bool
+    let registersSelector: Bool
+    let invokesHandler: Bool
+    let dismissesChat: Bool
+    let changesAutoDismiss: Bool
+    let dismissesOnPortrait: Bool
+    let dismissesOnLandscape: Bool
+    let trimsNotificationName: Bool
+    let lowercasesNotificationName: Bool
+    let trimsSelector: Bool
+    let lowercasesSelector: Bool
+    let recordsAnalytics: Bool
+    let pageName: String?
+    let changesAppearAnalytics: Bool
+    let changesKeyboardObserver: Bool
+    let changesRefreshTimer: Bool
+    let schedulesTimer: Bool
+    let invalidatesTimer: Bool
+    let readsTradeId: Bool
+    let trimsTradeId: Bool
+    let readsUserInfo: Bool
+    let storesHeight: Bool
+    let animates: Bool
+    let changesLift: Bool
+    let changesHeaderChrome: Bool
+    let changesRowHeight: Bool
+    let changesCellChrome: Bool
+    let groupsHours: Bool
+    let usesHeaderTitle: Bool
+    let trimsMessage: Bool
+    let usesIdentifiersMatch: Bool
     let posts: Bool
     let reloadsTrades: Bool
     let filtersDates: Bool
