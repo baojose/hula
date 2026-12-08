@@ -45,13 +45,7 @@ class ChatViewController: UIViewController {
         self.updateData(forze: true)
         //print(sortedChat)
         
-        chatTextFrame.layer.cornerRadius = 15
-        chatTextFrame.layer.borderColor = UIColor(red: 1, green: 1, blue: 1, alpha: 0.8).cgColor
-        chatTextFrame.layer.masksToBounds = true
-        chatTextFrame.layer.borderWidth = 1.0
-        
-        let tapper = UITapGestureRecognizer(target: self, action:#selector(endEditing))
-        view.addGestureRecognizer(tapper)
+        self.applyChatComposerFrame(phase: .didLoad)
         
         let orientation = ChatViewController.chatOrientationObserver(phase: .didLoad)
         if orientation.addsObserver {
@@ -83,6 +77,7 @@ class ChatViewController: UIViewController {
     
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        self.applyChatComposerFrame(phase: .willAppear)
         let keyboardObserver = ChatViewController.chatKeyboardObserver(window: self.view.window)
         NotificationCenter.default.addObserver(self, selector: keyboardObserver.selector, name: keyboardObserver.notificationName, object: keyboardObserver.addObject)
         
@@ -113,6 +108,7 @@ class ChatViewController: UIViewController {
     
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        self.applyChatComposerFrame(phase: .willDisappear)
         let keyboardObserver = ChatViewController.chatKeyboardObserver(window: self.view.window)
         NotificationCenter.default.removeObserver(self, name: keyboardObserver.notificationName, object: keyboardObserver.removeObject)
         
@@ -138,6 +134,30 @@ class ChatViewController: UIViewController {
         let screenAnalytics = ChatViewController.chatAppearAnalytics(phase: .willDisappear)
         if screenAnalytics.recordsAnalytics, let pageName = screenAnalytics.pageName {
             HLDataManager.sharedInstance.ga(pageName)
+        }
+    }
+
+    /// Paints `chatTextFrame` and installs the dismiss tap only when
+    /// `chatComposerFrame` says to. Load does. Appear and disappear do not,
+    /// so a second visit does not stack another recognizer.
+    func applyChatComposerFrame(phase: ChatComposerFramePhase) {
+        let composer = ChatViewController.chatComposerFrame(phase: phase)
+        if composer.appliesChrome,
+            let radius = composer.cornerRadius,
+            let borderColor = composer.borderColor,
+            let masks = composer.masksToBounds,
+            let width = composer.borderWidth {
+            chatTextFrame.layer.cornerRadius = radius
+            chatTextFrame.layer.borderColor = borderColor.cgColor
+            chatTextFrame.layer.masksToBounds = masks
+            chatTextFrame.layer.borderWidth = width
+        }
+        if composer.addsTapRecognizer {
+            let tapper = UITapGestureRecognizer(target: self, action: composer.tapSelector)
+            if composer.customizesTapCount, let taps = composer.numberOfTapsRequired {
+                tapper.numberOfTapsRequired = taps
+            }
+            view.addGestureRecognizer(tapper)
         }
     }
 
@@ -1104,6 +1124,9 @@ extension ChatViewController: UITextFieldDelegate{
     /// `observesOrientation` false. Do not record `chat`. Do not change
     /// the 4-second or 10-second poll. A second load stays the same name
     /// and stays enabled. It does not concatenate the notification name.
+    /// It does not paint `chatTextFrame` or add the `endEditing` tap.
+    /// That chrome is `chatComposerFrame`. `changesComposerFrame` stays
+    /// false.
     class func chatOrientationObserver(phase: ChatOrientationObserverPhase) -> ChatOrientationObserver {
         let name = NSNotification.Name.UIDeviceOrientationDidChange
         let selector = #selector(ChatViewController.rotated)
@@ -1185,7 +1208,10 @@ extension ChatViewController: UITextFieldDelegate{
                 reloadsTrades: false,
                 filtersDates: false,
                 replacesChat: false,
-                unwrapsJSON: false
+                unwrapsJSON: false,
+                changesComposerFrame: false,
+                appliesComposerFrame: false,
+                addsComposerTap: false
             )
         }
         switch phase {
@@ -1206,6 +1232,165 @@ extension ChatViewController: UITextFieldDelegate{
                 phaseName: "viewWillDisappear",
                 addsObserver: false,
                 setsAllowRotation: false
+            )
+        }
+    }
+
+    /// Composer chrome for the chat text field. `viewDidLoad` sets corner
+    /// radius `15`, border color white at alpha `0.8`, `masksToBounds`
+    /// true, and border width `1.0`, then adds a tap recognizer whose
+    /// action is `endEditing` (not `endEditing:`). `viewWillAppear` and
+    /// `viewWillDisappear` do not paint and do not add another tap. Nil
+    /// radius is not `0`. Nil mask is not `false`. A second load stays
+    /// at `15` and does not become `30`. Do not customize the tap count.
+    /// Do not call `endEditing`. Do not resign first responder. Do not
+    /// fold this into `chatOrientationObserver`, `chatAppearAnalytics`,
+    /// or `chatKeyboardObserver`. Do not trim. `identifiersMatch(nil, "")`
+    /// stays true and must not decide the chrome.
+    class func chatComposerFrame(phase: ChatComposerFramePhase) -> ChatComposerFrame {
+        let radius: CGFloat = 15
+        let width: CGFloat = 1.0
+        let red: CGFloat = 1
+        let green: CGFloat = 1
+        let blue: CGFloat = 1
+        let alpha: CGFloat = 0.8
+        let selector = #selector(ChatViewController.endEditing)
+        func decision(
+            phaseName: String,
+            appliesChrome: Bool,
+            addsTapRecognizer: Bool
+        ) -> ChatComposerFrame {
+            let isLoad = phaseName == "viewDidLoad"
+            let isAppear = phaseName == "viewWillAppear"
+            let isDisappear = phaseName == "viewWillDisappear"
+            var corner: CGFloat? = nil
+            var paintedWidth: CGFloat? = nil
+            var masks: Bool? = nil
+            var paintedRed: CGFloat? = nil
+            var paintedGreen: CGFloat? = nil
+            var paintedBlue: CGFloat? = nil
+            var paintedAlpha: CGFloat? = nil
+            var color: UIColor? = nil
+            var taps: Int? = nil
+            var kind: String? = nil
+            if appliesChrome {
+                corner = radius
+                paintedWidth = width
+                masks = true
+                paintedRed = red
+                paintedGreen = green
+                paintedBlue = blue
+                paintedAlpha = alpha
+                color = UIColor(red: red, green: green, blue: blue, alpha: alpha)
+            }
+            if addsTapRecognizer {
+                taps = 1
+                kind = "tap"
+            }
+            var translucent = false
+            if let paintedRed = paintedRed, let paintedGreen = paintedGreen, let paintedBlue = paintedBlue, let paintedAlpha = paintedAlpha {
+                translucent = paintedRed == red && paintedGreen == green && paintedBlue == blue && paintedAlpha == alpha
+            }
+            var opaque = false
+            if let paintedAlpha = paintedAlpha {
+                opaque = paintedAlpha == 1
+            }
+            var clear = false
+            if let paintedAlpha = paintedAlpha {
+                clear = paintedAlpha == 0
+            }
+            return ChatComposerFrame(
+                phaseName: phaseName,
+                appliesChrome: appliesChrome,
+                appliesOnLoad: appliesChrome && isLoad,
+                appliesOnAppear: appliesChrome && isAppear,
+                appliesOnDisappear: appliesChrome && isDisappear,
+                cornerRadius: corner,
+                borderWidth: paintedWidth,
+                masksToBounds: masks,
+                borderRed: paintedRed,
+                borderGreen: paintedGreen,
+                borderBlue: paintedBlue,
+                borderAlpha: paintedAlpha,
+                borderColor: color,
+                usesTranslucentWhite: translucent,
+                usesOpaqueWhite: opaque,
+                usesClearBorder: clear,
+                usesLayerMasksToBounds: masks == true,
+                usesViewClipsToBounds: false,
+                stacksRadius: false,
+                addsTapRecognizer: addsTapRecognizer,
+                addsTapOnLoad: addsTapRecognizer && isLoad,
+                addsTapOnAppear: addsTapRecognizer && isAppear,
+                addsTapOnDisappear: addsTapRecognizer && isDisappear,
+                tapSelector: selector,
+                recognizerKind: kind,
+                numberOfTapsRequired: taps,
+                customizesTapCount: false,
+                customizesCancelsTouches: false,
+                usesControllerTarget: addsTapRecognizer,
+                usesTextFieldTarget: false,
+                usesWindowTarget: false,
+                invokesEndEditing: false,
+                resignsFirstResponder: false,
+                usesTextField: false,
+                readsText: false,
+                trimsText: false,
+                trimsSelector: false,
+                lowercasesSelector: false,
+                changesKeyboardLift: false,
+                animates: false,
+                observesOrientation: false,
+                changesAllowRotation: false,
+                removesOrientationObserver: false,
+                changesOrientationObserver: false,
+                recordsAnalytics: false,
+                pageName: nil,
+                changesAppearAnalytics: false,
+                changesKeyboardObserver: false,
+                changesRefreshTimer: false,
+                schedulesTimer: false,
+                invalidatesTimer: false,
+                readsTradeId: false,
+                trimsTradeId: false,
+                readsWindow: false,
+                readsUserInfo: false,
+                storesHeight: false,
+                readsKeyboardHeight: false,
+                changesHeaderChrome: false,
+                changesRowHeight: false,
+                changesCellChrome: false,
+                groupsHours: false,
+                usesHeaderTitle: false,
+                trimsMessage: false,
+                usesIdentifiersMatch: false,
+                dismissesChat: false,
+                posts: false,
+                reloadsTrades: false,
+                filtersDates: false,
+                replacesChat: false,
+                unwrapsJSON: false,
+                changesBackground: false
+            )
+        }
+        switch phase {
+        case .didLoad:
+            return decision(
+                phaseName: "viewDidLoad",
+                appliesChrome: true,
+                addsTapRecognizer: true
+            )
+        case .willAppear:
+            return decision(
+                phaseName: "viewWillAppear",
+                appliesChrome: false,
+                addsTapRecognizer: false
+            )
+        case .willDisappear:
+            return decision(
+                phaseName: "viewWillDisappear",
+                appliesChrome: false,
+                addsTapRecognizer: false
             )
         }
     }
@@ -2145,6 +2330,102 @@ struct ChatOrientationObserver {
     let filtersDates: Bool
     let replacesChat: Bool
     let unwrapsJSON: Bool
+    let changesComposerFrame: Bool
+    let appliesComposerFrame: Bool
+    let addsComposerTap: Bool
+}
+
+/// Which chat lifecycle method is asking about the composer frame.
+/// Only `viewDidLoad` paints the border and adds the dismiss tap.
+/// Appear and disappear do not.
+enum ChatComposerFramePhase {
+    case didLoad
+    case willAppear
+    case willDisappear
+}
+
+/// Composer frame around the chat text field. `viewDidLoad` sets corner
+/// radius `15`, a white border at alpha `0.8`, `masksToBounds`, and
+/// border width `1.0`, then adds one tap whose action is `endEditing`.
+/// That action is not `endEditing:` and not `rotated`. Appear and
+/// disappear leave the radius, the border, and the mask nil. Nil is not
+/// `0` and is not `false`. They do not add another recognizer.
+/// `identifiersMatch(nil, "")` stays true and does not decide this.
+/// Do not fold this into `chatOrientationObserver`. That helper keeps
+/// `changesComposerFrame` false. This value does not call `endEditing`,
+/// does not resign first responder, and does not change rotation.
+struct ChatComposerFrame {
+    let phaseName: String
+    let appliesChrome: Bool
+    let appliesOnLoad: Bool
+    let appliesOnAppear: Bool
+    let appliesOnDisappear: Bool
+    let cornerRadius: CGFloat?
+    let borderWidth: CGFloat?
+    let masksToBounds: Bool?
+    let borderRed: CGFloat?
+    let borderGreen: CGFloat?
+    let borderBlue: CGFloat?
+    let borderAlpha: CGFloat?
+    let borderColor: UIColor?
+    let usesTranslucentWhite: Bool
+    let usesOpaqueWhite: Bool
+    let usesClearBorder: Bool
+    let usesLayerMasksToBounds: Bool
+    let usesViewClipsToBounds: Bool
+    let stacksRadius: Bool
+    let addsTapRecognizer: Bool
+    let addsTapOnLoad: Bool
+    let addsTapOnAppear: Bool
+    let addsTapOnDisappear: Bool
+    let tapSelector: Selector
+    let recognizerKind: String?
+    let numberOfTapsRequired: Int?
+    let customizesTapCount: Bool
+    let customizesCancelsTouches: Bool
+    let usesControllerTarget: Bool
+    let usesTextFieldTarget: Bool
+    let usesWindowTarget: Bool
+    let invokesEndEditing: Bool
+    let resignsFirstResponder: Bool
+    let usesTextField: Bool
+    let readsText: Bool
+    let trimsText: Bool
+    let trimsSelector: Bool
+    let lowercasesSelector: Bool
+    let changesKeyboardLift: Bool
+    let animates: Bool
+    let observesOrientation: Bool
+    let changesAllowRotation: Bool
+    let removesOrientationObserver: Bool
+    let changesOrientationObserver: Bool
+    let recordsAnalytics: Bool
+    let pageName: String?
+    let changesAppearAnalytics: Bool
+    let changesKeyboardObserver: Bool
+    let changesRefreshTimer: Bool
+    let schedulesTimer: Bool
+    let invalidatesTimer: Bool
+    let readsTradeId: Bool
+    let trimsTradeId: Bool
+    let readsWindow: Bool
+    let readsUserInfo: Bool
+    let storesHeight: Bool
+    let readsKeyboardHeight: Bool
+    let changesHeaderChrome: Bool
+    let changesRowHeight: Bool
+    let changesCellChrome: Bool
+    let groupsHours: Bool
+    let usesHeaderTitle: Bool
+    let trimsMessage: Bool
+    let usesIdentifiersMatch: Bool
+    let dismissesChat: Bool
+    let posts: Bool
+    let reloadsTrades: Bool
+    let filtersDates: Bool
+    let replacesChat: Bool
+    let unwrapsJSON: Bool
+    let changesBackground: Bool
 }
 
 /// Chat rows compared `user_id == userId`. A nil viewer id force-unwrapped on
