@@ -575,6 +575,120 @@ class ChatViewController: UIViewController {
         )
     }
 
+    /// Scroll after `updateData` replaces sections from `chatHourSections`
+    /// and reloads. Scroll when the section count changes, the sorted-chat
+    /// hash changes, or `forze` is true. Any one of those is enough. A
+    /// shrink counts. Equal counts and equal hashes do not scroll unless
+    /// `forze` is true. `viewDidLoad` passes `forze: true`, so load always
+    /// scrolls. The scroll restores the saved content offset with
+    /// `animated: false`, then sets x `0` and
+    /// `y = contentHeight - frameHeight` with `animated: true`. Do not
+    /// clamp that y. Do not reuse the saved x. Do not skip the reload when
+    /// nothing scrolls. Do not regroup here. Do not fold this into
+    /// `chatComposerFrame`. That helper keeps `changesChatScroll` false.
+    /// Do not trim. `identifiersMatch(nil, "")` stays true and must not
+    /// decide the scroll.
+    class func chatDataScroll(
+        previousSectionCount: Int,
+        previousHash: Int,
+        nextSectionCount: Int,
+        nextHash: Int,
+        forze: Bool,
+        savedOffset: CGPoint,
+        contentHeight: CGFloat,
+        frameHeight: CGFloat
+    ) -> ChatDataScroll {
+        let sectionChanged = previousSectionCount != nextSectionCount
+        let hashChanged = previousHash != nextHash
+        let scrolls = sectionChanged || hashChanged || forze
+        let bottomY = contentHeight - frameHeight
+        var restored: CGPoint? = nil
+        var restoredX: CGFloat? = nil
+        var restoredY: CGFloat? = nil
+        var bottom: CGPoint? = nil
+        var bottomX: CGFloat? = nil
+        var bottomYValue: CGFloat? = nil
+        var restoreAnimated: Bool? = nil
+        var bottomAnimated: Bool? = nil
+        if scrolls {
+            restored = savedOffset
+            restoredX = savedOffset.x
+            restoredY = savedOffset.y
+            bottom = CGPoint(x: 0, y: bottomY)
+            bottomX = CGFloat(0)
+            bottomYValue = bottomY
+            restoreAnimated = false
+            bottomAnimated = true
+        }
+        return ChatDataScroll(
+            scrolls: scrolls,
+            scrollsBecauseSectionCount: sectionChanged,
+            scrollsBecauseHash: hashChanged,
+            scrollsBecauseForze: forze,
+            requiresEveryReason: false,
+            ignoresShrink: false,
+            clampsSectionCount: false,
+            reloadsTable: true,
+            skipsReload: false,
+            replacesFromHourSections: true,
+            groupsHours: false,
+            readsChat: false,
+            readsContentOffset: true,
+            readsContentSize: scrolls,
+            readsTable: false,
+            restoresSavedOffset: scrolls,
+            setsBottomOffset: scrolls,
+            restoreAnimated: restoreAnimated,
+            bottomAnimated: bottomAnimated,
+            restoresBeforeBottom: scrolls,
+            bottomBeforeRestore: false,
+            savedOffset: restored,
+            savedOffsetX: restoredX,
+            savedOffsetY: restoredY,
+            bottomOffset: bottom,
+            bottomX: bottomX,
+            bottomY: bottomYValue,
+            usesZeroBottomX: scrolls,
+            usesSavedXForBottom: false,
+            usesSavedYForBottom: false,
+            clampsBottomY: false,
+            roundsBottomY: false,
+            stacksScroll: false,
+            invokesScroll: false,
+            usesMainQueue: scrolls,
+            usesBackgroundQueue: false,
+            changesComposerFrame: false,
+            appliesComposerFrame: false,
+            addsComposerTap: false,
+            observesOrientation: false,
+            changesAllowRotation: false,
+            recordsAnalytics: false,
+            pageName: nil,
+            schedulesTimer: false,
+            invalidatesTimer: false,
+            readsKeyboardHeight: false,
+            changesKeyboardLift: false,
+            changesHeaderChrome: false,
+            changesRowHeight: false,
+            changesCellChrome: false,
+            usesHeaderTitle: false,
+            trimsMessage: false,
+            trimsSectionKey: false,
+            usesIdentifiersMatch: false,
+            dismissesChat: false,
+            posts: false,
+            reloadsTrades: false,
+            filtersDates: false,
+            replacesChat: false,
+            unwrapsJSON: false,
+            readsTradeId: false,
+            trimsTradeId: false,
+            readsText: false,
+            invokesEndEditing: false,
+            readsWindow: false
+        )
+    }
+
     func updateData(forze: Bool){
         let prev_co = self.chatTableView.contentOffset
         let prev_sect = self.sectionKeys.count
@@ -583,12 +697,38 @@ class ChatViewController: UIViewController {
         self.sectionKeys = grouped.sectionKeys
         self.sortedChat = grouped.sortedChat
         self.chatTableView.reloadData()
-        if (prev_sect != self.sectionKeys.count) || (prev_chats != self.sortedChat.hashValue) || forze {
+        let nextCount = self.sectionKeys.count
+        let nextHash = self.sortedChat.hashValue
+        let scroll = ChatViewController.chatDataScroll(
+            previousSectionCount: prev_sect,
+            previousHash: prev_chats,
+            nextSectionCount: nextCount,
+            nextHash: nextHash,
+            forze: forze,
+            savedOffset: prev_co,
+            contentHeight: self.chatTableView.contentSize.height,
+            frameHeight: self.chatTableView.frame.size.height
+        )
+        if scroll.scrolls {
             print("refreshing chat...")
-            
+
             DispatchQueue.main.async(execute: {
-                self.chatTableView.setContentOffset(prev_co, animated: false)
-                self.chatTableView.setContentOffset(CGPoint(x:0, y:self.chatTableView.contentSize.height - self.chatTableView.frame.size.height), animated: true)
+                let applied = ChatViewController.chatDataScroll(
+                    previousSectionCount: prev_sect,
+                    previousHash: prev_chats,
+                    nextSectionCount: nextCount,
+                    nextHash: nextHash,
+                    forze: forze,
+                    savedOffset: prev_co,
+                    contentHeight: self.chatTableView.contentSize.height,
+                    frameHeight: self.chatTableView.frame.size.height
+                )
+                if applied.restoresSavedOffset, let saved = applied.savedOffset {
+                    self.chatTableView.setContentOffset(saved, animated: applied.restoreAnimated == true)
+                }
+                if applied.setsBottomOffset, let bottom = applied.bottomOffset {
+                    self.chatTableView.setContentOffset(bottom, animated: applied.bottomAnimated == true)
+                }
             })
         }
     }
@@ -1245,8 +1385,10 @@ extension ChatViewController: UITextFieldDelegate{
     /// at `15` and does not become `30`. Do not customize the tap count.
     /// Do not call `endEditing`. Do not resign first responder. Do not
     /// fold this into `chatOrientationObserver`, `chatAppearAnalytics`,
-    /// or `chatKeyboardObserver`. Do not trim. `identifiersMatch(nil, "")`
-    /// stays true and must not decide the chrome.
+    /// or `chatKeyboardObserver`. The chat scroll is `chatDataScroll`.
+    /// This helper keeps `changesChatScroll` false. Do not trim.
+    /// `identifiersMatch(nil, "")` stays true and must not decide the
+    /// chrome.
     class func chatComposerFrame(phase: ChatComposerFramePhase) -> ChatComposerFrame {
         let radius: CGFloat = 15
         let width: CGFloat = 1.0
@@ -1370,7 +1512,10 @@ extension ChatViewController: UITextFieldDelegate{
                 filtersDates: false,
                 replacesChat: false,
                 unwrapsJSON: false,
-                changesBackground: false
+                changesBackground: false,
+                changesChatScroll: false,
+                scrollsChat: false,
+                restoresChatOffset: false
             )
         }
         switch phase {
@@ -2352,8 +2497,10 @@ enum ChatComposerFramePhase {
 /// `0` and is not `false`. They do not add another recognizer.
 /// `identifiersMatch(nil, "")` stays true and does not decide this.
 /// Do not fold this into `chatOrientationObserver`. That helper keeps
-/// `changesComposerFrame` false. This value does not call `endEditing`,
-/// does not resign first responder, and does not change rotation.
+/// `changesComposerFrame` false. The chat scroll is `chatDataScroll`.
+/// `changesChatScroll` stays false. This value does not call
+/// `endEditing`, does not resign first responder, and does not change
+/// rotation.
 struct ChatComposerFrame {
     let phaseName: String
     let appliesChrome: Bool
@@ -2426,6 +2573,86 @@ struct ChatComposerFrame {
     let replacesChat: Bool
     let unwrapsJSON: Bool
     let changesBackground: Bool
+    let changesChatScroll: Bool
+    let scrollsChat: Bool
+    let restoresChatOffset: Bool
+}
+
+/// Scroll decision for `updateData`. The table always reloads after
+/// `chatHourSections` replaces the sections. It scrolls only when the
+/// section count changes, the sorted-chat hash changes, or `forze` is
+/// true. Load passes `forze: true`, so that path always scrolls. The
+/// first offset is the saved content offset with `animated` false. The
+/// second is x `0`, y `contentHeight - frameHeight`, with `animated`
+/// true. Nil offsets mean this refresh does not scroll. Nil is not `0`.
+/// A negative y is kept. `chatComposerFrame` keeps `changesChatScroll`
+/// false. This value does not move a table and does not start a timer.
+struct ChatDataScroll {
+    let scrolls: Bool
+    let scrollsBecauseSectionCount: Bool
+    let scrollsBecauseHash: Bool
+    let scrollsBecauseForze: Bool
+    let requiresEveryReason: Bool
+    let ignoresShrink: Bool
+    let clampsSectionCount: Bool
+    let reloadsTable: Bool
+    let skipsReload: Bool
+    let replacesFromHourSections: Bool
+    let groupsHours: Bool
+    let readsChat: Bool
+    let readsContentOffset: Bool
+    let readsContentSize: Bool
+    let readsTable: Bool
+    let restoresSavedOffset: Bool
+    let setsBottomOffset: Bool
+    let restoreAnimated: Bool?
+    let bottomAnimated: Bool?
+    let restoresBeforeBottom: Bool
+    let bottomBeforeRestore: Bool
+    let savedOffset: CGPoint?
+    let savedOffsetX: CGFloat?
+    let savedOffsetY: CGFloat?
+    let bottomOffset: CGPoint?
+    let bottomX: CGFloat?
+    let bottomY: CGFloat?
+    let usesZeroBottomX: Bool
+    let usesSavedXForBottom: Bool
+    let usesSavedYForBottom: Bool
+    let clampsBottomY: Bool
+    let roundsBottomY: Bool
+    let stacksScroll: Bool
+    let invokesScroll: Bool
+    let usesMainQueue: Bool
+    let usesBackgroundQueue: Bool
+    let changesComposerFrame: Bool
+    let appliesComposerFrame: Bool
+    let addsComposerTap: Bool
+    let observesOrientation: Bool
+    let changesAllowRotation: Bool
+    let recordsAnalytics: Bool
+    let pageName: String?
+    let schedulesTimer: Bool
+    let invalidatesTimer: Bool
+    let readsKeyboardHeight: Bool
+    let changesKeyboardLift: Bool
+    let changesHeaderChrome: Bool
+    let changesRowHeight: Bool
+    let changesCellChrome: Bool
+    let usesHeaderTitle: Bool
+    let trimsMessage: Bool
+    let trimsSectionKey: Bool
+    let usesIdentifiersMatch: Bool
+    let dismissesChat: Bool
+    let posts: Bool
+    let reloadsTrades: Bool
+    let filtersDates: Bool
+    let replacesChat: Bool
+    let unwrapsJSON: Bool
+    let readsTradeId: Bool
+    let trimsTradeId: Bool
+    let readsText: Bool
+    let invokesEndEditing: Bool
+    let readsWindow: Bool
 }
 
 /// Chat rows compared `user_id == userId`. A nil viewer id force-unwrapped on
