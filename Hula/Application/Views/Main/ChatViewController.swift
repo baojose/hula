@@ -1862,6 +1862,103 @@ extension ChatViewController: UITableViewDelegate, UITableViewDataSource{
             holderOriginX: 182
         )
     }
+
+    /// Avatar URL after `chatCellChrome`. The left image loads only when
+    /// `appliesChrome` and `showsLeftImage`. The right image loads only
+    /// when `appliesChrome` and `showsRightImage`. Each side calls
+    /// `CommonUtils.sharedInstance.userImageURL(userId:)`, which is the
+    /// static `userImageURL` or `""`. That static URL goes through
+    /// `encodedPathSegment`, so a nil, blank, or whitespace id becomes
+    /// `""`. The stored `imageUserId` is not trimmed, and nil stays nil.
+    /// One side is enough. Both sides load the same URL once each; they
+    /// do not concatenate it. An empty URL still loads. `chatCellChrome`
+    /// keeps `trimsAuthor` false and `buildsImageURL` false. Do not fold
+    /// this URL into `chatDataScroll` or into the own-message comparison.
+    /// Do not change holder x `121` or `182`. Do not change the scroll
+    /// triggers. Do not use `identifiersMatch`. Do not route through
+    /// `noProductThumb`, `productImageURL`, or `getThumbFor`. This step
+    /// does not hide the image views, move the bubble, scroll, resign
+    /// first responder, or start a timer.
+    class func chatCellAvatar(
+        appliesChrome: Bool,
+        showsLeftImage: Bool,
+        showsRightImage: Bool,
+        imageUserId: String?
+    ) -> ChatCellAvatar {
+        let loadsLeftImage = appliesChrome && showsLeftImage
+        let loadsRightImage = appliesChrome && showsRightImage
+        let loadsAnyImage = loadsLeftImage || loadsRightImage
+        var leftImageURL: String? = nil
+        var rightImageURL: String? = nil
+        if loadsLeftImage {
+            leftImageURL = CommonUtils.sharedInstance.userImageURL(userId: imageUserId)
+        }
+        if loadsRightImage {
+            rightImageURL = CommonUtils.sharedInstance.userImageURL(userId: imageUserId)
+        }
+        let staticImageURL: String? = loadsAnyImage
+            ? CommonUtils.userImageURL(apiBase: HulaConstants.apiURL, userId: imageUserId)
+            : nil
+        let encodedUserId: String? = loadsAnyImage
+            ? CommonUtils.encodedPathSegment(imageUserId)
+            : nil
+        return ChatCellAvatar(
+            loadsLeftImage: loadsLeftImage,
+            loadsRightImage: loadsRightImage,
+            loadsAnyImage: loadsAnyImage,
+            loadsBothImages: loadsLeftImage && loadsRightImage,
+            requiresBothSides: false,
+            skipsEmptyURL: false,
+            leftImageURL: leftImageURL,
+            rightImageURL: rightImageURL,
+            imageUserId: imageUserId,
+            encodedUserId: encodedUserId,
+            staticImageURL: staticImageURL,
+            usesEmptyFallback: loadsAnyImage && staticImageURL == nil,
+            buildsImageURL: loadsAnyImage,
+            usesInstanceUserImageURL: loadsAnyImage,
+            usesStaticUserImageURL: loadsAnyImage,
+            usesEncodedPathSegment: loadsAnyImage,
+            encodesWhenIdle: false,
+            trimsImageUserId: false,
+            decodesFirst: false,
+            lowercasesUserId: false,
+            stacksImages: false,
+            usesNoProductThumb: false,
+            usesProductImageURL: false,
+            usesThumb: false,
+            usesIdentifiersMatch: false,
+            comparesViewer: false,
+            changesHolderOrigin: false,
+            changesCellChrome: false,
+            changesChatScroll: false,
+            scrollsChat: false,
+            restoresChatOffset: false,
+            invokesImageLoad: false,
+            readsTable: false,
+            readsContentOffset: false,
+            invokesEndEditing: false,
+            schedulesTimer: false,
+            invalidatesTimer: false,
+            recordsAnalytics: false,
+            pageName: nil,
+            observesOrientation: false,
+            changesComposerFrame: false,
+            readsKeyboardHeight: false,
+            changesKeyboardLift: false,
+            dismissesChat: false,
+            reloadsTrades: false,
+            posts: false,
+            filtersDates: false,
+            replacesChat: false,
+            unwrapsJSON: false,
+            groupsHours: false,
+            usesHeaderTitle: false,
+            changesRowHeight: false,
+            trimsMessage: false,
+            looksUpPeerNick: false
+        )
+    }
     
     
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
@@ -1889,11 +1986,17 @@ extension ChatViewController: UITableViewDelegate, UITableViewDataSource{
             cell.messageText.textColor = chrome.messageColor
             cell.leftUserImage.isHidden = !chrome.showsLeftImage
             cell.rightUserImage.isHidden = !chrome.showsRightImage
-            if chrome.showsLeftImage {
-                cell.leftUserImage.loadImageFromURL(urlString: CommonUtils.sharedInstance.userImageURL(userId: chrome.imageUserId))
+            let avatar = ChatViewController.chatCellAvatar(
+                appliesChrome: chrome.appliesChrome,
+                showsLeftImage: chrome.showsLeftImage,
+                showsRightImage: chrome.showsRightImage,
+                imageUserId: chrome.imageUserId
+            )
+            if avatar.loadsLeftImage, let leftURL = avatar.leftImageURL {
+                cell.leftUserImage.loadImageFromURL(urlString: leftURL)
             }
-            if chrome.showsRightImage {
-                cell.rightUserImage.loadImageFromURL(urlString: CommonUtils.sharedInstance.userImageURL(userId: chrome.imageUserId))
+            if avatar.loadsRightImage, let rightURL = avatar.rightImageURL {
+                cell.rightUserImage.loadImageFromURL(urlString: rightURL)
             }
             cell.mainHolder.frame.origin.x = chrome.holderOriginX
         }
@@ -2653,6 +2756,71 @@ struct ChatDataScroll {
     let readsText: Bool
     let invokesEndEditing: Bool
     let readsWindow: Bool
+}
+
+/// Avatar load for one chat row. A left URL is present only when chrome
+/// applies and the left image shows. A right URL is present only when
+/// chrome applies and the right image shows. The URL is
+/// `userImageURL` or `""`. Blank and whitespace ids become `""` through
+/// `encodedPathSegment`. The stored id is not trimmed. Nil stays nil.
+/// `buildsImageURL` is true only when a side loads. `chatCellChrome`
+/// keeps its own `buildsImageURL` false. Do not fold this into
+/// `chatDataScroll` or the own-message comparison.
+struct ChatCellAvatar {
+    let loadsLeftImage: Bool
+    let loadsRightImage: Bool
+    let loadsAnyImage: Bool
+    let loadsBothImages: Bool
+    let requiresBothSides: Bool
+    let skipsEmptyURL: Bool
+    let leftImageURL: String?
+    let rightImageURL: String?
+    let imageUserId: String?
+    let encodedUserId: String?
+    let staticImageURL: String?
+    let usesEmptyFallback: Bool
+    let buildsImageURL: Bool
+    let usesInstanceUserImageURL: Bool
+    let usesStaticUserImageURL: Bool
+    let usesEncodedPathSegment: Bool
+    let encodesWhenIdle: Bool
+    let trimsImageUserId: Bool
+    let decodesFirst: Bool
+    let lowercasesUserId: Bool
+    let stacksImages: Bool
+    let usesNoProductThumb: Bool
+    let usesProductImageURL: Bool
+    let usesThumb: Bool
+    let usesIdentifiersMatch: Bool
+    let comparesViewer: Bool
+    let changesHolderOrigin: Bool
+    let changesCellChrome: Bool
+    let changesChatScroll: Bool
+    let scrollsChat: Bool
+    let restoresChatOffset: Bool
+    let invokesImageLoad: Bool
+    let readsTable: Bool
+    let readsContentOffset: Bool
+    let invokesEndEditing: Bool
+    let schedulesTimer: Bool
+    let invalidatesTimer: Bool
+    let recordsAnalytics: Bool
+    let pageName: String?
+    let observesOrientation: Bool
+    let changesComposerFrame: Bool
+    let readsKeyboardHeight: Bool
+    let changesKeyboardLift: Bool
+    let dismissesChat: Bool
+    let reloadsTrades: Bool
+    let posts: Bool
+    let filtersDates: Bool
+    let replacesChat: Bool
+    let unwrapsJSON: Bool
+    let groupsHours: Bool
+    let usesHeaderTitle: Bool
+    let changesRowHeight: Bool
+    let trimsMessage: Bool
+    let looksUpPeerNick: Bool
 }
 
 /// Chat rows compared `user_id == userId`. A nil viewer id force-unwrapped on

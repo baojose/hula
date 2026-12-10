@@ -24688,6 +24688,745 @@ class HulaTests: XCTestCase {
         ))
     }
 
+    func testChatCellAvatarLoadsTheVisibleSide() {
+        let productsReceivedTag = 90441
+        XCTAssertTrue(ProductIdentityPolicy.identifiersMatch(nil, ""))
+        XCTAssertFalse(TradeTurnPolicy.idsMatch(nil, ""))
+        XCTAssertNotEqual(
+            TradeTurnPolicy.idsMatch(nil, ""),
+            ProductIdentityPolicy.identifiersMatch(nil, "")
+        )
+        XCTAssertTrue(HulaConstants.apiURL.hasSuffix("/"))
+
+        func avatar(
+            _ applies: Bool,
+            _ left: Bool,
+            _ right: Bool,
+            _ userId: String?
+        ) -> ChatCellAvatar {
+            return ChatViewController.chatCellAvatar(
+                appliesChrome: applies,
+                showsLeftImage: left,
+                showsRightImage: right,
+                imageUserId: userId
+            )
+        }
+        func comment(_ message: Any?, _ userId: Any?) -> NSDictionary {
+            let item = NSMutableDictionary()
+            if let message = message {
+                item.setValue(message, forKey: "message")
+            }
+            if let userId = userId {
+                item.setValue(userId, forKey: "user_id")
+            }
+            return item
+        }
+        func rowChrome(
+            _ item: NSDictionary?,
+            _ viewer: String?,
+            _ nick: String?
+        ) -> ChatCellChrome {
+            return ChatViewController.chatCellChrome(
+                comment: item,
+                viewerId: viewer,
+                userNick: nick,
+                youLabel: "You"
+            )
+        }
+        func avatarFrom(_ chrome: ChatCellChrome) -> ChatCellAvatar {
+            return ChatViewController.chatCellAvatar(
+                appliesChrome: chrome.appliesChrome,
+                showsLeftImage: chrome.showsLeftImage,
+                showsRightImage: chrome.showsRightImage,
+                imageUserId: chrome.imageUserId
+            )
+        }
+        func assertPolicy(_ decision: ChatCellAvatar) {
+            XCTAssertFalse(decision.requiresBothSides)
+            XCTAssertFalse(decision.skipsEmptyURL)
+            XCTAssertFalse(decision.encodesWhenIdle)
+            XCTAssertFalse(decision.trimsImageUserId)
+            XCTAssertFalse(decision.decodesFirst)
+            XCTAssertFalse(decision.lowercasesUserId)
+            XCTAssertFalse(decision.stacksImages)
+            XCTAssertFalse(decision.usesNoProductThumb)
+            XCTAssertFalse(decision.usesProductImageURL)
+            XCTAssertFalse(decision.usesThumb)
+            XCTAssertFalse(decision.usesIdentifiersMatch)
+            XCTAssertFalse(decision.comparesViewer)
+            XCTAssertFalse(decision.changesHolderOrigin)
+            XCTAssertFalse(decision.changesCellChrome)
+            XCTAssertFalse(decision.changesChatScroll)
+            XCTAssertFalse(decision.scrollsChat)
+            XCTAssertFalse(decision.restoresChatOffset)
+            XCTAssertFalse(decision.invokesImageLoad)
+            XCTAssertFalse(decision.readsTable)
+            XCTAssertFalse(decision.readsContentOffset)
+            XCTAssertFalse(decision.invokesEndEditing)
+            XCTAssertFalse(decision.schedulesTimer)
+            XCTAssertFalse(decision.invalidatesTimer)
+            XCTAssertFalse(decision.recordsAnalytics)
+            XCTAssertNil(decision.pageName)
+            XCTAssertNotEqual(decision.pageName, "" as String?)
+            XCTAssertNotEqual(decision.pageName, "chat" as String?)
+            XCTAssertFalse(decision.observesOrientation)
+            XCTAssertFalse(decision.changesComposerFrame)
+            XCTAssertFalse(decision.readsKeyboardHeight)
+            XCTAssertFalse(decision.changesKeyboardLift)
+            XCTAssertFalse(decision.dismissesChat)
+            XCTAssertFalse(decision.reloadsTrades)
+            XCTAssertFalse(decision.posts)
+            XCTAssertFalse(decision.filtersDates)
+            XCTAssertFalse(decision.replacesChat)
+            XCTAssertFalse(decision.unwrapsJSON)
+            XCTAssertFalse(decision.groupsHours)
+            XCTAssertFalse(decision.usesHeaderTitle)
+            XCTAssertFalse(decision.changesRowHeight)
+            XCTAssertFalse(decision.trimsMessage)
+            XCTAssertFalse(decision.looksUpPeerNick)
+        }
+        func assertLoadedURL(_ actual: String?, _ userId: String?, path: String) {
+            let expected = HulaConstants.apiURL + "users/" + path + "/image"
+            XCTAssertEqual(actual, expected as String?)
+            XCTAssertEqual(
+                actual,
+                CommonUtils.sharedInstance.userImageURL(userId: userId) as String?
+            )
+            XCTAssertEqual(
+                actual,
+                CommonUtils.userImageURL(apiBase: HulaConstants.apiURL, userId: userId)
+            )
+            XCTAssertNotEqual(actual, "" as String?)
+            XCTAssertNotEqual(actual, nil as String?)
+            XCTAssertNotEqual(actual, HulaConstants.noProductThumb as String?)
+            XCTAssertNotEqual(actual, HulaConstants.apiURL as String?)
+            XCTAssertFalse((actual ?? "").contains("v1//users"))
+            XCTAssertFalse((actual ?? "").contains("users//image"))
+            XCTAssertFalse((actual ?? "").contains("/products/"))
+            XCTAssertFalse((actual ?? "").contains("tm_"))
+        }
+        func assertEmptyURL(_ actual: String?, _ userId: String?) {
+            XCTAssertEqual(actual, "" as String?)
+            XCTAssertNotEqual(actual, nil as String?)
+            XCTAssertEqual(CommonUtils.sharedInstance.userImageURL(userId: userId), "")
+            XCTAssertNil(CommonUtils.userImageURL(apiBase: HulaConstants.apiURL, userId: userId))
+            XCTAssertNil(CommonUtils.encodedPathSegment(userId))
+            XCTAssertNotEqual(actual, HulaConstants.apiURL as String?)
+            XCTAssertNotEqual(actual, (HulaConstants.apiURL + "users//image") as String?)
+            XCTAssertNotEqual(actual, HulaConstants.noProductThumb as String?)
+        }
+        func assertIdle(_ decision: ChatCellAvatar, userId: String?) {
+            assertPolicy(decision)
+            XCTAssertFalse(decision.loadsLeftImage)
+            XCTAssertFalse(decision.loadsRightImage)
+            XCTAssertFalse(decision.loadsAnyImage)
+            XCTAssertFalse(decision.loadsBothImages)
+            XCTAssertFalse(decision.buildsImageURL)
+            XCTAssertFalse(decision.usesInstanceUserImageURL)
+            XCTAssertFalse(decision.usesStaticUserImageURL)
+            XCTAssertFalse(decision.usesEncodedPathSegment)
+            XCTAssertFalse(decision.usesEmptyFallback)
+            XCTAssertNil(decision.leftImageURL)
+            XCTAssertNil(decision.rightImageURL)
+            XCTAssertNil(decision.encodedUserId)
+            XCTAssertNil(decision.staticImageURL)
+            XCTAssertNotEqual(decision.leftImageURL, "" as String?)
+            XCTAssertNotEqual(decision.rightImageURL, "" as String?)
+            XCTAssertEqual(decision.imageUserId, userId)
+        }
+        func assertLeft(_ decision: ChatCellAvatar, userId: String?, path: String) {
+            assertPolicy(decision)
+            XCTAssertTrue(decision.loadsLeftImage)
+            XCTAssertFalse(decision.loadsRightImage)
+            XCTAssertTrue(decision.loadsAnyImage)
+            XCTAssertFalse(decision.loadsBothImages)
+            XCTAssertTrue(decision.buildsImageURL)
+            XCTAssertTrue(decision.usesInstanceUserImageURL)
+            XCTAssertTrue(decision.usesStaticUserImageURL)
+            XCTAssertTrue(decision.usesEncodedPathSegment)
+            XCTAssertFalse(decision.usesEmptyFallback)
+            XCTAssertNil(decision.rightImageURL)
+            XCTAssertNotEqual(decision.rightImageURL, "" as String?)
+            XCTAssertEqual(decision.imageUserId, userId)
+            XCTAssertEqual(decision.encodedUserId, path as String?)
+            XCTAssertEqual(decision.staticImageURL, decision.leftImageURL)
+            assertLoadedURL(decision.leftImageURL, userId, path: path)
+        }
+        func assertRight(_ decision: ChatCellAvatar, userId: String?, path: String) {
+            assertPolicy(decision)
+            XCTAssertFalse(decision.loadsLeftImage)
+            XCTAssertTrue(decision.loadsRightImage)
+            XCTAssertTrue(decision.loadsAnyImage)
+            XCTAssertFalse(decision.loadsBothImages)
+            XCTAssertTrue(decision.buildsImageURL)
+            XCTAssertTrue(decision.usesInstanceUserImageURL)
+            XCTAssertTrue(decision.usesStaticUserImageURL)
+            XCTAssertTrue(decision.usesEncodedPathSegment)
+            XCTAssertFalse(decision.usesEmptyFallback)
+            XCTAssertNil(decision.leftImageURL)
+            XCTAssertNotEqual(decision.leftImageURL, "" as String?)
+            XCTAssertEqual(decision.imageUserId, userId)
+            XCTAssertEqual(decision.encodedUserId, path as String?)
+            XCTAssertEqual(decision.staticImageURL, decision.rightImageURL)
+            assertLoadedURL(decision.rightImageURL, userId, path: path)
+        }
+        func assertEmptyLeft(_ decision: ChatCellAvatar, userId: String?) {
+            assertPolicy(decision)
+            XCTAssertTrue(decision.loadsLeftImage)
+            XCTAssertFalse(decision.loadsRightImage)
+            XCTAssertTrue(decision.loadsAnyImage)
+            XCTAssertFalse(decision.loadsBothImages)
+            XCTAssertTrue(decision.buildsImageURL)
+            XCTAssertTrue(decision.usesInstanceUserImageURL)
+            XCTAssertTrue(decision.usesStaticUserImageURL)
+            XCTAssertTrue(decision.usesEncodedPathSegment)
+            XCTAssertTrue(decision.usesEmptyFallback)
+            XCTAssertFalse(decision.skipsEmptyURL)
+            XCTAssertNil(decision.rightImageURL)
+            XCTAssertNil(decision.encodedUserId)
+            XCTAssertNil(decision.staticImageURL)
+            XCTAssertEqual(decision.imageUserId, userId)
+            assertEmptyURL(decision.leftImageURL, userId)
+        }
+        func assertEmptyRight(_ decision: ChatCellAvatar, userId: String?) {
+            assertPolicy(decision)
+            XCTAssertFalse(decision.loadsLeftImage)
+            XCTAssertTrue(decision.loadsRightImage)
+            XCTAssertTrue(decision.loadsAnyImage)
+            XCTAssertFalse(decision.loadsBothImages)
+            XCTAssertTrue(decision.buildsImageURL)
+            XCTAssertTrue(decision.usesEmptyFallback)
+            XCTAssertFalse(decision.skipsEmptyURL)
+            XCTAssertNil(decision.leftImageURL)
+            XCTAssertNil(decision.encodedUserId)
+            XCTAssertNil(decision.staticImageURL)
+            XCTAssertEqual(decision.imageUserId, userId)
+            assertEmptyURL(decision.rightImageURL, userId)
+        }
+
+        let absent = rowChrome(nil, "", "Ada")
+        XCTAssertFalse(absent.appliesChrome)
+        XCTAssertFalse(absent.buildsImageURL)
+        XCTAssertFalse(absent.trimsAuthor)
+        XCTAssertEqual(absent.imageUserId, "")
+        XCTAssertEqual(absent.holderOriginX, CGFloat(0))
+        XCTAssertNotEqual(absent.holderOriginX, CGFloat(121))
+        XCTAssertNotEqual(absent.holderOriginX, CGFloat(182))
+        let absentAvatar = avatarFrom(absent)
+        assertIdle(absentAvatar, userId: "")
+        XCTAssertFalse(absentAvatar.buildsImageURL)
+
+        let hidden = avatar(true, false, false, "me")
+        assertIdle(hidden, userId: "me")
+        XCTAssertNil(hidden.encodedUserId)
+        XCTAssertNotEqual(hidden.encodedUserId, "me" as String?)
+        XCTAssertNotEqual(
+            hidden.leftImageURL,
+            (HulaConstants.apiURL + "users/me/image") as String?
+        )
+        let gatedLeft = avatar(false, true, false, "me")
+        assertIdle(gatedLeft, userId: "me")
+        XCTAssertFalse(gatedLeft.buildsImageURL)
+        XCTAssertFalse(gatedLeft.usesEmptyFallback)
+        let gatedRight = avatar(false, false, true, "peer")
+        assertIdle(gatedRight, userId: "peer")
+        let gatedBoth = avatar(false, true, true, "me")
+        assertIdle(gatedBoth, userId: "me")
+
+        let shown = avatar(true, true, false, "me")
+        assertLeft(shown, userId: "me", path: "me")
+        XCTAssertNotEqual(shown.loadsLeftImage, gatedLeft.loadsLeftImage)
+        XCTAssertNotEqual(shown.leftImageURL, gatedLeft.leftImageURL)
+        XCTAssertEqual(shown.encodedUserId, "me" as String?)
+        XCTAssertNil(gatedLeft.encodedUserId)
+        let again = avatar(true, true, false, "me")
+        XCTAssertEqual(again.leftImageURL, shown.leftImageURL)
+        XCTAssertEqual(again.imageUserId, "me" as String?)
+        XCTAssertNotEqual(again.imageUserId, "meme" as String?)
+        XCTAssertNotEqual(
+            again.leftImageURL,
+            ((shown.leftImageURL ?? "") + (shown.leftImageURL ?? "")) as String?
+        )
+
+        let own = rowChrome(comment("hello", "me"), "me", "Ada")
+        XCTAssertTrue(own.appliesChrome)
+        XCTAssertTrue(own.isOwnMessage)
+        XCTAssertTrue(own.showsLeftImage)
+        XCTAssertFalse(own.showsRightImage)
+        XCTAssertFalse(own.buildsImageURL)
+        XCTAssertFalse(own.trimsAuthor)
+        XCTAssertEqual(own.imageUserId, "me")
+        XCTAssertEqual(own.holderOriginX, CGFloat(121))
+        XCTAssertNotEqual(own.holderOriginX, CGFloat(182))
+        XCTAssertNotEqual(own.holderOriginX, CGFloat(242))
+        let ownAvatar = avatarFrom(own)
+        assertLeft(ownAvatar, userId: "me", path: "me")
+        XCTAssertNotEqual(own.buildsImageURL, ownAvatar.buildsImageURL)
+        XCTAssertFalse(ownAvatar.changesHolderOrigin)
+
+        let other = rowChrome(comment(" hi ", "peer"), "me", "Ada")
+        XCTAssertTrue(other.appliesChrome)
+        XCTAssertFalse(other.isOwnMessage)
+        XCTAssertFalse(other.showsLeftImage)
+        XCTAssertTrue(other.showsRightImage)
+        XCTAssertFalse(other.buildsImageURL)
+        XCTAssertFalse(other.trimsAuthor)
+        XCTAssertEqual(other.nameText, "You" as String?)
+        XCTAssertNotEqual(other.nameText, "Ada" as String?)
+        XCTAssertEqual(other.messageText, " hi ")
+        XCTAssertNotEqual(other.messageText, "hi")
+        XCTAssertEqual(other.holderOriginX, CGFloat(182))
+        XCTAssertNotEqual(other.holderOriginX, CGFloat(121))
+        let otherAvatar = avatarFrom(other)
+        assertRight(otherAvatar, userId: "peer", path: "peer")
+        XCTAssertNil(otherAvatar.leftImageURL)
+        XCTAssertNotEqual(otherAvatar.loadsLeftImage, ownAvatar.loadsLeftImage)
+        XCTAssertNotEqual(otherAvatar.rightImageURL, ownAvatar.leftImageURL)
+
+        let forcedOther = avatar(true, false, true, "me")
+        assertRight(forcedOther, userId: "me", path: "me")
+        XCTAssertFalse(forcedOther.comparesViewer)
+        XCTAssertFalse(forcedOther.loadsLeftImage)
+        XCTAssertNotEqual(forcedOther.loadsRightImage, ownAvatar.loadsRightImage)
+
+        let nilViewer = rowChrome(comment(" hello ", nil), nil, "Ada")
+        XCTAssertFalse(nilViewer.isOwnMessage)
+        XCTAssertEqual(nilViewer.imageUserId, "")
+        XCTAssertEqual(nilViewer.holderOriginX, CGFloat(182))
+        XCTAssertFalse(nilViewer.buildsImageURL)
+        assertEmptyRight(avatarFrom(nilViewer), userId: "")
+        XCTAssertFalse(TradeTurnPolicy.idsMatch(nil, ""))
+        XCTAssertTrue(ProductIdentityPolicy.identifiersMatch(nil, ""))
+
+        let emptyViewer = rowChrome(comment(nil, nil), "", "Ada")
+        XCTAssertTrue(emptyViewer.isOwnMessage)
+        XCTAssertEqual(emptyViewer.holderOriginX, CGFloat(121))
+        assertEmptyLeft(avatarFrom(emptyViewer), userId: "")
+
+        let nilId = avatar(true, true, false, nil)
+        let emptyId = avatar(true, true, false, "")
+        assertEmptyLeft(nilId, userId: nil)
+        assertEmptyLeft(emptyId, userId: "")
+        XCTAssertNil(nilId.imageUserId)
+        XCTAssertNotEqual(nilId.imageUserId, "" as String?)
+        XCTAssertEqual(emptyId.imageUserId, "" as String?)
+        XCTAssertNotEqual(nilId.imageUserId, emptyId.imageUserId)
+        XCTAssertEqual(nilId.leftImageURL, emptyId.leftImageURL)
+        XCTAssertTrue(nilId.loadsLeftImage)
+        XCTAssertFalse(nilId.usesIdentifiersMatch)
+        XCTAssertFalse(nilId.skipsEmptyURL)
+
+        assertEmptyLeft(avatar(true, true, false, " "), userId: " ")
+        assertEmptyLeft(avatar(true, true, false, "   "), userId: "   ")
+        assertEmptyLeft(avatar(true, true, false, "\n"), userId: "\n")
+        assertEmptyLeft(avatar(true, true, false, "\t"), userId: "\t")
+        assertEmptyLeft(avatar(true, true, false, "\n \n"), userId: "\n \n")
+        let spacedOwn = rowChrome(comment(" ", " "), " ", " ")
+        XCTAssertTrue(spacedOwn.isOwnMessage)
+        XCTAssertEqual(spacedOwn.imageUserId, " ")
+        XCTAssertFalse(spacedOwn.trimsAuthor)
+        XCTAssertFalse(spacedOwn.buildsImageURL)
+        XCTAssertEqual(spacedOwn.holderOriginX, CGFloat(121))
+        let spacedAvatar = avatarFrom(spacedOwn)
+        assertEmptyLeft(spacedAvatar, userId: " ")
+        XCTAssertNotEqual(spacedAvatar.imageUserId, "" as String?)
+        XCTAssertNotEqual(spacedAvatar.imageUserId, "bike" as String?)
+        XCTAssertNil(CommonUtils.nonEmptyTrimmed(" "))
+        XCTAssertNotEqual(spacedAvatar.imageUserId, CommonUtils.nonEmptyTrimmed(" "))
+        let spacedOther = rowChrome(comment(" ", " "), "", "Ada")
+        XCTAssertFalse(spacedOther.isOwnMessage)
+        XCTAssertEqual(spacedOther.holderOriginX, CGFloat(182))
+        assertEmptyRight(avatarFrom(spacedOther), userId: " ")
+
+        let bothBlank = avatar(true, true, true, " ")
+        assertPolicy(bothBlank)
+        XCTAssertTrue(bothBlank.loadsBothImages)
+        XCTAssertTrue(bothBlank.loadsLeftImage)
+        XCTAssertTrue(bothBlank.loadsRightImage)
+        XCTAssertFalse(bothBlank.requiresBothSides)
+        XCTAssertFalse(bothBlank.stacksImages)
+        XCTAssertFalse(bothBlank.skipsEmptyURL)
+        XCTAssertTrue(bothBlank.usesEmptyFallback)
+        XCTAssertEqual(bothBlank.leftImageURL, "" as String?)
+        XCTAssertEqual(bothBlank.rightImageURL, "" as String?)
+        XCTAssertNotEqual(bothBlank.leftImageURL, nil as String?)
+        XCTAssertEqual(bothBlank.leftImageURL, bothBlank.rightImageURL)
+        XCTAssertNil(bothBlank.encodedUserId)
+
+        let bikeChrome = rowChrome(comment("hello", " bike "), " bike ", "Nick")
+        XCTAssertTrue(bikeChrome.isOwnMessage)
+        XCTAssertEqual(bikeChrome.imageUserId, " bike ")
+        XCTAssertFalse(bikeChrome.imageUserId.contains("%"))
+        XCTAssertNotEqual(bikeChrome.imageUserId, "bike")
+        XCTAssertFalse(bikeChrome.trimsAuthor)
+        XCTAssertFalse(bikeChrome.buildsImageURL)
+        XCTAssertEqual(bikeChrome.holderOriginX, CGFloat(121))
+        let bike = avatarFrom(bikeChrome)
+        assertLeft(bike, userId: " bike ", path: "bike")
+        XCTAssertNotEqual(bike.leftImageURL, bike.imageUserId)
+        XCTAssertNotEqual(bike.imageUserId, "bike" as String?)
+        XCTAssertEqual(CommonUtils.nonEmptyTrimmed(" bike "), "bike" as String?)
+        XCTAssertNotEqual(bike.imageUserId, CommonUtils.nonEmptyTrimmed(" bike "))
+        XCTAssertFalse((bike.leftImageURL ?? "").contains("%20"))
+        XCTAssertFalse((bike.leftImageURL ?? "").contains(" bike "))
+        XCTAssertFalse((bike.leftImageURL ?? "").contains("v1//users"))
+        XCTAssertTrue((bike.leftImageURL ?? "").contains("/users/bike/image"))
+        let bikeOtherChrome = rowChrome(comment("hello", " bike "), "bike", "Nick")
+        XCTAssertFalse(bikeOtherChrome.isOwnMessage)
+        XCTAssertEqual(bikeOtherChrome.holderOriginX, CGFloat(182))
+        XCTAssertFalse(bikeOtherChrome.buildsImageURL)
+        let bikeOther = avatarFrom(bikeOtherChrome)
+        assertRight(bikeOther, userId: " bike ", path: "bike")
+        XCTAssertNil(bikeOther.leftImageURL)
+        XCTAssertNotEqual(bikeOther.loadsLeftImage, bike.loadsLeftImage)
+        assertLeft(avatar(true, true, false, "\nbike\n"), userId: "\nbike\n", path: "bike")
+        assertLeft(avatar(true, true, false, "\tbike"), userId: "\tbike", path: "bike")
+        assertLeft(avatar(true, true, false, " bike\n"), userId: " bike\n", path: "bike")
+
+        let ampChrome = rowChrome(comment("m", "a&b"), "a&b", "N")
+        XCTAssertFalse(ampChrome.buildsImageURL)
+        XCTAssertFalse(ampChrome.imageUserId.contains("%26"))
+        XCTAssertEqual(ampChrome.holderOriginX, CGFloat(121))
+        let amp = avatarFrom(ampChrome)
+        assertLeft(amp, userId: "a&b", path: "a%26b")
+        XCTAssertFalse((amp.leftImageURL ?? "").contains("a&b"))
+        XCTAssertTrue((amp.leftImageURL ?? "").contains("a%26b"))
+        XCTAssertFalse((amp.imageUserId ?? "").contains("%"))
+        XCTAssertNotEqual(amp.imageUserId, "a%26b" as String?)
+
+        let slash = avatar(true, true, false, "a/b")
+        assertLeft(slash, userId: "a/b", path: "a%2Fb")
+        XCTAssertFalse((slash.leftImageURL ?? "").contains("/a/b/"))
+        XCTAssertTrue((slash.leftImageURL ?? "").contains("a%2Fb"))
+        XCTAssertEqual(slash.imageUserId, "a/b" as String?)
+        assertLeft(avatar(true, true, false, "a+b"), userId: "a+b", path: "a%2Bb")
+        assertLeft(avatar(true, true, false, "a&b=c"), userId: "a&b=c", path: "a%26b%3Dc")
+        assertLeft(avatar(true, true, false, "q?x#y"), userId: "q?x#y", path: "q%3Fx%23y")
+        let sentence = avatar(true, true, false, "camera lens")
+        assertLeft(sentence, userId: "camera lens", path: "camera%20lens")
+        XCTAssertNotEqual(sentence.encodedUserId, "cameralens" as String?)
+        XCTAssertNotEqual(sentence.imageUserId, "camera%20lens" as String?)
+        let paddedSentence = avatar(true, true, false, " camera lens ")
+        assertLeft(paddedSentence, userId: " camera lens ", path: "camera%20lens")
+        XCTAssertNotEqual(paddedSentence.imageUserId, "camera lens" as String?)
+        assertLeft(avatar(true, true, false, "user_name.1"), userId: "user_name.1", path: "user_name.1")
+        let encodedAlready = avatar(true, true, false, "a%26b")
+        assertLeft(encodedAlready, userId: "a%26b", path: "a%2526b")
+        XCTAssertNotEqual(encodedAlready.encodedUserId, "a%26b" as String?)
+        XCTAssertNotEqual(
+            encodedAlready.leftImageURL,
+            (HulaConstants.apiURL + "users/a%26b/image") as String?
+        )
+        XCTAssertFalse(encodedAlready.decodesFirst)
+        XCTAssertEqual(encodedAlready.imageUserId, "a%26b" as String?)
+
+        XCTAssertTrue(ProductIdentityPolicy.identifiersMatch("0", "0"))
+        let zero = avatar(true, true, false, "0")
+        assertLeft(zero, userId: "0", path: "0")
+        XCTAssertNotEqual(zero.leftImageURL, "" as String?)
+        XCTAssertFalse(zero.usesIdentifiersMatch)
+        let paddedZero = avatar(true, true, false, " 0 ")
+        assertLeft(paddedZero, userId: " 0 ", path: "0")
+        XCTAssertNotEqual(paddedZero.imageUserId, "0" as String?)
+        XCTAssertNotEqual(paddedZero.imageUserId, "" as String?)
+        let zeroChrome = rowChrome(comment("m", "0"), "0", "N")
+        XCTAssertTrue(zeroChrome.isOwnMessage)
+        XCTAssertEqual(zeroChrome.holderOriginX, CGFloat(121))
+        XCTAssertFalse(zeroChrome.buildsImageURL)
+        assertLeft(avatarFrom(zeroChrome), userId: "0", path: "0")
+        let numberChrome = rowChrome(comment("m", NSNumber(value: 0)), "0", "N")
+        XCTAssertFalse(numberChrome.isOwnMessage)
+        XCTAssertEqual(numberChrome.imageUserId, "")
+        XCTAssertNotEqual(numberChrome.imageUserId, "0")
+        XCTAssertEqual(numberChrome.holderOriginX, CGFloat(182))
+        XCTAssertFalse(numberChrome.buildsImageURL)
+        let numberAvatar = avatarFrom(numberChrome)
+        assertEmptyRight(numberAvatar, userId: "")
+        XCTAssertNotEqual(
+            numberAvatar.rightImageURL,
+            (HulaConstants.apiURL + "users/0/image") as String?
+        )
+        XCTAssertNotEqual(numberAvatar.loadsLeftImage, zero.loadsLeftImage)
+
+        let upper = avatar(true, true, false, "P1")
+        let lower = avatar(true, true, false, "p1")
+        assertLeft(upper, userId: "P1", path: "P1")
+        assertLeft(lower, userId: "p1", path: "p1")
+        XCTAssertNotEqual(upper.leftImageURL, lower.leftImageURL)
+        XCTAssertFalse(upper.lowercasesUserId)
+        XCTAssertNotEqual(upper.imageUserId, "p1" as String?)
+
+        let users = avatar(true, true, false, " users ")
+        assertLeft(users, userId: " users ", path: "users")
+        XCTAssertTrue((users.leftImageURL ?? "").contains("/users/users/image"))
+        XCTAssertNotEqual(users.leftImageURL, (HulaConstants.apiURL + "users/image") as String?)
+        XCTAssertNotEqual(users.imageUserId, "users" as String?)
+
+        let both = avatar(true, true, true, "me")
+        assertPolicy(both)
+        XCTAssertTrue(both.loadsBothImages)
+        XCTAssertTrue(both.loadsLeftImage)
+        XCTAssertTrue(both.loadsRightImage)
+        XCTAssertFalse(both.requiresBothSides)
+        XCTAssertFalse(both.stacksImages)
+        XCTAssertFalse(both.usesEmptyFallback)
+        XCTAssertEqual(both.leftImageURL, both.rightImageURL)
+        XCTAssertEqual(both.staticImageURL, both.leftImageURL)
+        assertLoadedURL(both.leftImageURL, "me", path: "me")
+        let doubled = (HulaConstants.apiURL + "users/me/image") + (HulaConstants.apiURL + "users/me/image")
+        XCTAssertNotEqual(both.leftImageURL, doubled as String?)
+        let bothAgain = avatar(true, true, true, "me")
+        XCTAssertEqual(bothAgain.leftImageURL, both.leftImageURL)
+        XCTAssertEqual(bothAgain.rightImageURL, both.rightImageURL)
+        XCTAssertEqual(bothAgain.imageUserId, "me" as String?)
+        XCTAssertNotEqual(bothAgain.imageUserId, "meme" as String?)
+
+        let longId = String(repeating: Character("a"), count: 301)
+        let longAvatar = avatar(true, true, false, longId)
+        assertLeft(longAvatar, userId: longId, path: longId)
+        XCTAssertEqual((longAvatar.encodedUserId ?? "").characters.count, 301)
+        XCTAssertNotEqual((longAvatar.encodedUserId ?? "").characters.count, 300)
+        XCTAssertFalse(longAvatar.posts)
+        XCTAssertFalse(longAvatar.leftImageURL?.contains(longId + longId) ?? true)
+
+        func scroll(
+            _ previousCount: Int,
+            _ previousHash: Int,
+            _ nextCount: Int,
+            _ nextHash: Int,
+            _ forze: Bool,
+            _ contentHeight: CGFloat,
+            _ frameHeight: CGFloat
+        ) -> ChatDataScroll {
+            return ChatViewController.chatDataScroll(
+                previousSectionCount: previousCount,
+                previousHash: previousHash,
+                nextSectionCount: nextCount,
+                nextHash: nextHash,
+                forze: forze,
+                savedOffset: CGPoint(x: 12, y: -4),
+                contentHeight: contentHeight,
+                frameHeight: frameHeight
+            )
+        }
+        let shrink = scroll(3, 1, 1, 1, false, 400, 100)
+        XCTAssertTrue(shrink.scrolls)
+        XCTAssertTrue(shrink.scrollsBecauseSectionCount)
+        XCTAssertFalse(shrink.ignoresShrink)
+        XCTAssertFalse(shrink.clampsSectionCount)
+        XCTAssertEqual(shrink.bottomY, CGFloat(300) as CGFloat?)
+        XCTAssertNotEqual(shrink.bottomY, CGFloat(600) as CGFloat?)
+        XCTAssertNotEqual(shrink.bottomY, CGFloat(900) as CGFloat?)
+        XCTAssertEqual(shrink.bottomX, CGFloat(0) as CGFloat?)
+        XCTAssertNotEqual(shrink.bottomX, CGFloat(12) as CGFloat?)
+        XCTAssertNotEqual(shrink.bottomY, CGFloat(121) as CGFloat?)
+        XCTAssertNotEqual(shrink.bottomY, CGFloat(182) as CGFloat?)
+        XCTAssertFalse(shrink.usesSavedXForBottom)
+        XCTAssertFalse(shrink.usesSavedYForBottom)
+        XCTAssertEqual(shrink.savedOffsetX, CGFloat(12) as CGFloat?)
+        XCTAssertEqual(shrink.savedOffsetY, CGFloat(-4) as CGFloat?)
+        XCTAssertEqual(shrink.restoreAnimated, false as Bool?)
+        XCTAssertNotEqual(shrink.restoreAnimated, nil as Bool?)
+        XCTAssertNotEqual(shrink.restoreAnimated, true as Bool?)
+        XCTAssertEqual(shrink.bottomAnimated, true as Bool?)
+        XCTAssertTrue(shrink.restoresBeforeBottom)
+        XCTAssertFalse(shrink.bottomBeforeRestore)
+        XCTAssertFalse(shrink.stacksScroll)
+        XCTAssertFalse(shrink.changesCellChrome)
+        XCTAssertFalse(shrink.groupsHours)
+        XCTAssertFalse(shrink.usesIdentifiersMatch)
+        XCTAssertFalse(bike.changesChatScroll)
+        XCTAssertFalse(bike.scrollsChat)
+        XCTAssertFalse(bike.restoresChatOffset)
+        XCTAssertNotEqual(bike.scrollsChat, shrink.scrolls)
+        let quiet = scroll(0, 0, 0, 0, false, 400, 100)
+        XCTAssertFalse(quiet.scrolls)
+        XCTAssertNil(quiet.bottomY)
+        XCTAssertNotEqual(quiet.bottomY, CGFloat(0) as CGFloat?)
+        XCTAssertNil(quiet.restoreAnimated)
+        XCTAssertNotEqual(quiet.restoreAnimated, false as Bool?)
+        XCTAssertTrue(quiet.reloadsTable)
+        XCTAssertFalse(quiet.skipsReload)
+        XCTAssertFalse(quiet.groupsHours)
+        let hashed = scroll(1, 0, 1, 1, false, 400, 100)
+        XCTAssertTrue(hashed.scrolls)
+        XCTAssertTrue(hashed.scrollsBecauseHash)
+        XCTAssertFalse(hashed.scrollsBecauseSectionCount)
+        XCTAssertFalse(hashed.scrollsBecauseForze)
+        let negativeCount = scroll(-1, 0, 0, 0, false, 400, 100)
+        XCTAssertTrue(negativeCount.scrolls)
+        XCTAssertFalse(negativeCount.clampsSectionCount)
+        let extremes = scroll(Int.min, 0, Int.max, 0, false, 400, 100)
+        XCTAssertTrue(extremes.scrolls)
+        let sameExtreme = scroll(Int.min, Int.min, Int.min, Int.min, false, 400, 100)
+        XCTAssertFalse(sameExtreme.scrolls)
+        let forzeScroll = scroll(1, 1, 1, 1, true, 400, 100)
+        XCTAssertTrue(forzeScroll.scrolls)
+        XCTAssertTrue(forzeScroll.scrollsBecauseForze)
+        XCTAssertFalse(forzeScroll.scrollsBecauseSectionCount)
+        XCTAssertFalse(forzeScroll.scrollsBecauseHash)
+        XCTAssertFalse(forzeScroll.requiresEveryReason)
+        let fraction = scroll(1, 1, 1, 1, true, 100.5, 40.25)
+        XCTAssertEqual(fraction.bottomY, CGFloat(60.25) as CGFloat?)
+        XCTAssertNotEqual(fraction.bottomY, CGFloat(60) as CGFloat?)
+        XCTAssertFalse(fraction.roundsBottomY)
+        let negativeY = scroll(1, 1, 1, 1, true, -10, 40)
+        XCTAssertEqual(negativeY.bottomY, CGFloat(-50) as CGFloat?)
+        XCTAssertNotEqual(negativeY.bottomY, CGFloat(0) as CGFloat?)
+        XCTAssertFalse(negativeY.clampsBottomY)
+        XCTAssertEqual(
+            CommonUtils.chatDateSectionKey(" 2020-01-01T10:02:00.000Z "),
+            " 2020-01-01T1"
+        )
+        XCTAssertNotEqual(
+            CommonUtils.chatDateSectionKey(" 2020-01-01T10:02:00.000Z "),
+            "2020-01-01T10"
+        )
+        XCTAssertFalse(bike.groupsHours)
+        XCTAssertFalse(shrink.trimsSectionKey)
+
+        let composer = ChatViewController.chatComposerFrame(phase: .didLoad)
+        XCTAssertFalse(composer.changesChatScroll)
+        XCTAssertFalse(composer.scrollsChat)
+        XCTAssertFalse(composer.restoresChatOffset)
+        XCTAssertEqual(composer.cornerRadius, CGFloat(15) as CGFloat?)
+        XCTAssertNotEqual(composer.cornerRadius, CGFloat(30) as CGFloat?)
+        XCTAssertEqual(composer.borderWidth, CGFloat(1.0) as CGFloat?)
+        XCTAssertEqual(composer.borderAlpha, CGFloat(0.8) as CGFloat?)
+        XCTAssertNotEqual(composer.borderAlpha, CGFloat(1) as CGFloat?)
+        XCTAssertEqual(composer.masksToBounds, true as Bool?)
+        XCTAssertTrue(composer.usesLayerMasksToBounds)
+        XCTAssertFalse(composer.usesViewClipsToBounds)
+        XCTAssertTrue(composer.addsTapRecognizer)
+        XCTAssertEqual(composer.recognizerKind, "tap" as String?)
+        XCTAssertEqual(composer.numberOfTapsRequired, 1 as Int?)
+        XCTAssertFalse(composer.customizesTapCount)
+        XCTAssertEqual(NSStringFromSelector(composer.tapSelector), "endEditing")
+        XCTAssertNotEqual(NSStringFromSelector(composer.tapSelector), "endEditing:")
+        XCTAssertFalse(composer.invokesEndEditing)
+        XCTAssertFalse(bike.changesComposerFrame)
+        XCTAssertFalse(bike.invokesEndEditing)
+        let composerAppear = ChatViewController.chatComposerFrame(phase: .willAppear)
+        XCTAssertFalse(composerAppear.appliesChrome)
+        XCTAssertFalse(composerAppear.addsTapRecognizer)
+        XCTAssertNil(composerAppear.cornerRadius)
+        XCTAssertFalse(composerAppear.changesChatScroll)
+
+        let orient = ChatViewController.chatOrientationObserver(phase: .didLoad)
+        XCTAssertTrue(orient.addsObserver)
+        XCTAssertEqual(orient.allowRotation, true as Bool?)
+        XCTAssertEqual(NSStringFromSelector(orient.selector), "rotated")
+        XCTAssertNotEqual(NSStringFromSelector(orient.selector), "rotated:")
+        XCTAssertEqual(orient.notificationName.rawValue, "UIDeviceOrientationDidChangeNotification")
+        XCTAssertFalse(orient.changesComposerFrame)
+        XCTAssertFalse(bike.observesOrientation)
+        let orientGone = ChatViewController.chatOrientationObserver(phase: .willDisappear)
+        XCTAssertFalse(orientGone.removesObserver)
+        XCTAssertFalse(orientGone.removesOnDisappear)
+        XCTAssertFalse(orientGone.restoresPortrait)
+
+        let screenAppear = ChatViewController.chatAppearAnalytics(phase: .willAppear)
+        XCTAssertTrue(screenAppear.recordsAnalytics)
+        XCTAssertEqual(screenAppear.pageName, "chat" as String?)
+        XCTAssertNil(bike.pageName)
+        XCTAssertNotEqual(bike.pageName, screenAppear.pageName)
+        XCTAssertFalse(bike.recordsAnalytics)
+        let screenLoad = ChatViewController.chatAppearAnalytics(phase: .didLoad)
+        XCTAssertFalse(screenLoad.recordsAnalytics)
+        XCTAssertNil(screenLoad.pageName)
+
+        let timerLoad = ChatViewController.chatRefreshTimer(phase: .didLoad)
+        XCTAssertEqual(timerLoad.interval, 4 as TimeInterval?)
+        XCTAssertFalse(timerLoad.invalidatesExisting)
+        XCTAssertEqual(NSStringFromSelector(timerLoad.selector), "refreshChat:")
+        XCTAssertFalse(bike.schedulesTimer)
+        let timerAppear = ChatViewController.chatRefreshTimer(phase: .willAppear)
+        XCTAssertEqual(timerAppear.interval, 10 as TimeInterval?)
+        XCTAssertTrue(timerAppear.reschedules)
+        let timerGone = ChatViewController.chatRefreshTimer(phase: .willDisappear)
+        XCTAssertNil(timerGone.interval)
+        XCTAssertNotEqual(timerGone.interval, 0 as TimeInterval?)
+        XCTAssertFalse(timerGone.schedules)
+        XCTAssertTrue(timerGone.invalidatesExisting)
+
+        let missingObserver = ChatViewController.chatKeyboardObserver(window: nil)
+        XCTAssertTrue(missingObserver.objectsMatch)
+        XCTAssertFalse(missingObserver.observesOrientation)
+        XCTAssertEqual(missingObserver.notificationName, NSNotification.Name.UIKeyboardWillShow)
+        let negative = UIWindow(frame: CGRect(x: 0, y: 0, width: -3, height: 40))
+        let negativeObserver = ChatViewController.chatKeyboardObserver(window: negative)
+        XCTAssertEqual(negative.frame.size.width, CGFloat(-3))
+        XCTAssertFalse(negativeObserver.objectsMatch)
+        XCTAssertFalse(negativeObserver.clampsWindow)
+
+        let ignored = ChatViewController.chatKeyboardHeight(userInfo: nil)
+        XCTAssertFalse(ignored.storesHeight)
+        XCTAssertNil(ignored.height)
+        XCTAssertFalse(bike.readsKeyboardHeight)
+        let textInfo: [AnyHashable: Any] = [UIKeyboardFrameEndUserInfoKey: "216"]
+        let textUpdate = ChatViewController.chatKeyboardHeight(userInfo: textInfo)
+        XCTAssertFalse(textUpdate.storesHeight)
+        XCTAssertNil(textUpdate.height)
+        XCTAssertNotEqual(textUpdate.height, CGFloat(216) as CGFloat?)
+
+        let phoneSize = CGSize(width: 320, height: 568)
+        let lift = ChatViewController.chatKeyboardLift(
+            keyboardHeight: 150,
+            viewSize: phoneSize,
+            up: true
+        )
+        XCTAssertEqual(lift.duration, 0.3)
+        XCTAssertEqual(lift.frame.origin.y, CGFloat(-150))
+        XCTAssertFalse(lift.resignsFirstResponder)
+        XCTAssertFalse(bike.changesKeyboardLift)
+        let down = ChatViewController.chatKeyboardLift(
+            keyboardHeight: 150,
+            viewSize: phoneSize,
+            up: false
+        )
+        XCTAssertEqual(down.duration, 0.2)
+        XCTAssertEqual(down.frame.origin.y, CGFloat(0))
+        XCTAssertFalse(down.offsetsY)
+        XCTAssertFalse(down.resignsFirstResponder)
+        XCTAssertFalse(down.usesTextField)
+        XCTAssertFalse(bike.invokesEndEditing)
+
+        let close = ChatViewController.chatCloseDismiss(
+            tradeId: " bike ",
+            draft: " hello ",
+            httpOk: true,
+            json: NSDictionary()
+        )
+        XCTAssertTrue(close.dismissesChat)
+        XCTAssertTrue(close.reloadsTrades)
+        XCTAssertEqual(close.tradeId, " bike ")
+        XCTAssertNotEqual(close.tradeId, "bike")
+        XCTAssertFalse(bike.dismissesChat)
+        XCTAssertFalse(bike.reloadsTrades)
+
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.portrait))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.portraitUpsideDown))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.landscapeLeft))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.faceUp))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.unknown))
+        XCTAssertNil(HLSwappViewController.chatSegueBadgeHide(
+            resolvedTrade: nil,
+            storedPeerId: " bike "
+        ).hidesCurrentChatBadge)
+        XCTAssertFalse(TradeTurnPolicy.showsWaitingForReply(
+            turnUserId: "peer",
+            viewerId: "me",
+            waitingTurnEnabled: false
+        ))
+        XCTAssertFalse(TradeTurnPolicy.shouldBlockOffer(
+            turnUserId: "peer",
+            viewerId: "me",
+            buttonTag: 1,
+            productsReceivedTag: productsReceivedTag,
+            turnGateEnabled: false
+        ))
+    }
+
     private func nickJSON(_ raw: String) -> Any? {
         guard let data = raw.data(using: String.Encoding.utf8) else {
             return nil
