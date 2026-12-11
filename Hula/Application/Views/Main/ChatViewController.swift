@@ -846,8 +846,120 @@ extension ChatViewController: UITextFieldDelegate{
         self.animateTextField(textField: textField, up:false)
     }
     func endEditing(){
-        self.animateTextField(textField: UITextField(), up:false)
-        chatTextField.resignFirstResponder()
+        let action = ChatViewController.chatEndEditing(
+            keyboardHeight: self.keyboardHeight,
+            viewSize: self.view.frame.size
+        )
+        if action.animatesDown {
+            if action.createsFreshTextField {
+                self.animateTextField(textField: UITextField(), up: action.up)
+            } else if let field = self.chatTextField {
+                self.animateTextField(textField: field, up: action.up)
+            }
+        }
+        if action.resignsComposer {
+            chatTextField.resignFirstResponder()
+        }
+    }
+
+    /// Tap-to-dismiss for the chat composer. The animation is the down
+    /// path of `chatKeyboardLift`: a fresh `UITextField()`, `up` false,
+    /// duration `0.2`, and y `0`. The stored keyboard height is still
+    /// `-keyboardHeight` as `movementDistance`, and that distance is not
+    /// applied, including `0`, a negative height, and `216`. The composer
+    /// outlet is resigned after that animation. The fresh field is not
+    /// resigned. `chatKeyboardLift` keeps `resignsFirstResponder` false
+    /// and `usesTextField` false. Do not fold this resign into the lift,
+    /// into `chatCellAvatar`, or into `chatComposerFrame`. The load-time
+    /// tap selector stays `endEditing` and still does not invoke this
+    /// helper. Do not load an avatar. Do not change holder x `121` or
+    /// `182`. Do not change the scroll triggers. Do not read the composer
+    /// text. Do not trim. Do not use `identifiersMatch`. `textFieldDidBeginEditing`
+    /// still passes `up: true` and does not resign.
+    /// `textFieldDidEndEditing` still passes the existing field and
+    /// `up: false` and does not resign here.
+    class func chatEndEditing(
+        keyboardHeight: CGFloat,
+        viewSize: CGSize
+    ) -> ChatEndEditing {
+        let lift = chatKeyboardLift(
+            keyboardHeight: keyboardHeight,
+            viewSize: viewSize,
+            up: false
+        )
+        return ChatEndEditing(
+            keyboardHeight: keyboardHeight,
+            movementDistance: lift.movementDistance,
+            duration: lift.duration,
+            frame: lift.frame,
+            up: false,
+            animatesDown: true,
+            offsetsY: lift.offsetsY,
+            animationName: lift.animationName,
+            beginsFromCurrentState: lift.beginsFromCurrentState,
+            createsFreshTextField: true,
+            animatesFreshTextField: true,
+            usesChatTextFieldForAnimation: false,
+            liftUsesTextField: lift.usesTextField,
+            liftResignsFirstResponder: lift.resignsFirstResponder,
+            resignsComposer: true,
+            resignsFreshTextField: false,
+            resignsBeforeAnimation: false,
+            animatesBeforeResign: true,
+            usesUpDuration: false,
+            stacksLift: false,
+            appliesMovement: lift.offsetsY,
+            roundsY: false,
+            clampsHeight: lift.clampsHeight,
+            clampsSize: lift.clampsSize,
+            usesCurrentOrigin: lift.usesCurrentOrigin,
+            offsetsX: lift.offsetsX,
+            hardcodesKeyboardHeight: false,
+            hardcodesViewSize: false,
+            readsKeyboardHeight: true,
+            readsUserInfo: false,
+            storesHeight: false,
+            usesKeyboardLift: true,
+            changesKeyboardLift: false,
+            loadsAvatar: false,
+            buildsImageURL: false,
+            invokesImageLoad: false,
+            changesHolderOrigin: false,
+            changesChatScroll: false,
+            scrollsChat: false,
+            restoresChatOffset: false,
+            changesComposerFrame: false,
+            addsComposerTap: false,
+            invokesEndEditing: false,
+            changesCellChrome: false,
+            changesHeaderChrome: false,
+            changesRowHeight: false,
+            groupsHours: false,
+            usesHeaderTitle: false,
+            trimsMessage: false,
+            trimsComposer: false,
+            readsComposerText: false,
+            clearsComposer: false,
+            usesIdentifiersMatch: false,
+            comparesViewer: false,
+            usesNoProductThumb: false,
+            schedulesTimer: false,
+            invalidatesTimer: false,
+            recordsAnalytics: false,
+            pageName: nil,
+            observesOrientation: false,
+            readsTable: false,
+            readsContentOffset: false,
+            readsWindow: false,
+            readsTradeId: false,
+            dismissesChat: false,
+            reloadsTrades: false,
+            posts: false,
+            filtersDates: false,
+            replacesChat: false,
+            unwrapsJSON: false,
+            looksUpPeerNick: false
+        )
     }
     
     /// Keyboard lift for the chat composer. `movementDistance` is
@@ -864,13 +976,14 @@ extension ChatViewController: UITextFieldDelegate{
     /// current origin, so a second up does not stack.
     /// `textFieldDidBeginEditing` passes `up: true`.
     /// `textFieldDidEndEditing` and `endEditing` pass `up: false`.
-    /// `endEditing` still resigns after this lift. Do not fold that resign
-    /// in here. The stored height comes from `chatKeyboardHeight`. Do not
-    /// fold that lookup in here. Do not fold this into
-    /// `chatSectionHeaderChrome`, `chatRowHeight`, or `chatCellChrome`.
-    /// This step does not change header chrome, row height, cell chrome,
-    /// hour grouping, or title rules. It does not trim, dismiss, post,
-    /// reload trades, filter dates, replace the polled chat, or unwrap JSON.
+    /// `endEditing` still resigns after this lift. That resign is
+    /// `chatEndEditing`. Do not fold it in here. The stored height comes
+    /// from `chatKeyboardHeight`. Do not fold that lookup in here. Do not
+    /// fold this into `chatSectionHeaderChrome`, `chatRowHeight`, or
+    /// `chatCellChrome`. This step does not change header chrome, row
+    /// height, cell chrome, hour grouping, or title rules. It does not
+    /// trim, dismiss, post, reload trades, filter dates, replace the
+    /// polled chat, or unwrap JSON.
     class func chatKeyboardLift(
         keyboardHeight: CGFloat,
         viewSize: CGSize,
@@ -1878,7 +1991,8 @@ extension ChatViewController: UITableViewDelegate, UITableViewDataSource{
     /// triggers. Do not use `identifiersMatch`. Do not route through
     /// `noProductThumb`, `productImageURL`, or `getThumbFor`. This step
     /// does not hide the image views, move the bubble, scroll, resign
-    /// first responder, or start a timer.
+    /// first responder, or start a timer. The resign is `chatEndEditing`.
+    /// Do not fold that helper in here. Do not load an avatar from it.
     class func chatCellAvatar(
         appliesChrome: Bool,
         showsLeftImage: Bool,
@@ -2820,6 +2934,88 @@ struct ChatCellAvatar {
     let usesHeaderTitle: Bool
     let changesRowHeight: Bool
     let trimsMessage: Bool
+    let looksUpPeerNick: Bool
+}
+
+/// Tap-to-dismiss for the chat composer. The frame is the down path of
+/// `chatKeyboardLift`: origin `(0, 0)`, duration `0.2`, and y `0`.
+/// `movementDistance` is still `-keyboardHeight` and is not applied.
+/// `resignsComposer` stays true. `liftResignsFirstResponder` and
+/// `liftUsesTextField` stay false. The animation argument is a fresh
+/// text field, resigned nowhere. Do not fold this into
+/// `chatKeyboardLift`, `chatCellAvatar`, or `chatComposerFrame`.
+/// `pageName` stays nil. Do not load an avatar.
+struct ChatEndEditing {
+    let keyboardHeight: CGFloat
+    let movementDistance: CGFloat
+    let duration: Double
+    let frame: CGRect
+    let up: Bool
+    let animatesDown: Bool
+    let offsetsY: Bool
+    let animationName: String
+    let beginsFromCurrentState: Bool
+    let createsFreshTextField: Bool
+    let animatesFreshTextField: Bool
+    let usesChatTextFieldForAnimation: Bool
+    let liftUsesTextField: Bool
+    let liftResignsFirstResponder: Bool
+    let resignsComposer: Bool
+    let resignsFreshTextField: Bool
+    let resignsBeforeAnimation: Bool
+    let animatesBeforeResign: Bool
+    let usesUpDuration: Bool
+    let stacksLift: Bool
+    let appliesMovement: Bool
+    let roundsY: Bool
+    let clampsHeight: Bool
+    let clampsSize: Bool
+    let usesCurrentOrigin: Bool
+    let offsetsX: Bool
+    let hardcodesKeyboardHeight: Bool
+    let hardcodesViewSize: Bool
+    let readsKeyboardHeight: Bool
+    let readsUserInfo: Bool
+    let storesHeight: Bool
+    let usesKeyboardLift: Bool
+    let changesKeyboardLift: Bool
+    let loadsAvatar: Bool
+    let buildsImageURL: Bool
+    let invokesImageLoad: Bool
+    let changesHolderOrigin: Bool
+    let changesChatScroll: Bool
+    let scrollsChat: Bool
+    let restoresChatOffset: Bool
+    let changesComposerFrame: Bool
+    let addsComposerTap: Bool
+    let invokesEndEditing: Bool
+    let changesCellChrome: Bool
+    let changesHeaderChrome: Bool
+    let changesRowHeight: Bool
+    let groupsHours: Bool
+    let usesHeaderTitle: Bool
+    let trimsMessage: Bool
+    let trimsComposer: Bool
+    let readsComposerText: Bool
+    let clearsComposer: Bool
+    let usesIdentifiersMatch: Bool
+    let comparesViewer: Bool
+    let usesNoProductThumb: Bool
+    let schedulesTimer: Bool
+    let invalidatesTimer: Bool
+    let recordsAnalytics: Bool
+    let pageName: String?
+    let observesOrientation: Bool
+    let readsTable: Bool
+    let readsContentOffset: Bool
+    let readsWindow: Bool
+    let readsTradeId: Bool
+    let dismissesChat: Bool
+    let reloadsTrades: Bool
+    let posts: Bool
+    let filtersDates: Bool
+    let replacesChat: Bool
+    let unwrapsJSON: Bool
     let looksUpPeerNick: Bool
 }
 
