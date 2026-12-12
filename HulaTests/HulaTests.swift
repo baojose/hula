@@ -25893,6 +25893,544 @@ class HulaTests: XCTestCase {
         ))
     }
 
+    func testChatTextFieldDidEndEditingLowersWithoutResign() {
+        let productsReceivedTag = 90442
+        XCTAssertTrue(ProductIdentityPolicy.identifiersMatch(nil, ""))
+        XCTAssertFalse(TradeTurnPolicy.idsMatch(nil, ""))
+        XCTAssertNotEqual(
+            TradeTurnPolicy.idsMatch(nil, ""),
+            ProductIdentityPolicy.identifiersMatch(nil, "")
+        )
+        XCTAssertEqual(ChatViewController().keyboardHeight, CGFloat(150))
+
+        func finish(_ height: CGFloat, _ size: CGSize) -> ChatTextFieldDidEndEditing {
+            return ChatViewController.chatTextFieldDidEndEditing(
+                keyboardHeight: height,
+                viewSize: size
+            )
+        }
+        func assertDown(_ action: ChatTextFieldDidEndEditing, height: CGFloat, size: CGSize) {
+            XCTAssertEqual(action.keyboardHeight, height)
+            XCTAssertEqual(action.movementDistance, -height)
+            XCTAssertEqual(action.duration, 0.2)
+            XCTAssertNotEqual(action.duration, 0.3)
+            XCTAssertNotEqual(action.duration, 0)
+            XCTAssertNotEqual(action.duration, 4)
+            XCTAssertNotEqual(action.duration, 10)
+            XCTAssertFalse(action.up)
+            XCTAssertTrue(action.animatesDown)
+            XCTAssertFalse(action.offsetsY)
+            XCTAssertFalse(action.appliesMovement)
+            XCTAssertEqual(action.frame.origin.x, CGFloat(0))
+            XCTAssertEqual(action.frame.origin.y, CGFloat(0))
+            XCTAssertEqual(action.frame.size.width, size.width)
+            XCTAssertEqual(action.frame.size.height, size.height)
+            if height != 0 {
+                XCTAssertNotEqual(action.frame.origin.y, -height)
+                XCTAssertNotEqual(action.movementDistance, CGFloat(0))
+            }
+            XCTAssertEqual(action.animationName, "animateTextField")
+            XCTAssertNotEqual(action.animationName, "animateTextFieldanimateTextField")
+            XCTAssertNotEqual(action.animationName, "endEditing")
+            XCTAssertNotEqual(action.animationName, "textFieldDidEndEditing")
+            XCTAssertNotEqual(action.animationName, "")
+            XCTAssertTrue(action.beginsFromCurrentState)
+            XCTAssertTrue(action.usesPassedTextField)
+            XCTAssertTrue(action.animatesPassedTextField)
+            XCTAssertFalse(action.usesChatTextFieldOutlet)
+            XCTAssertFalse(action.createsFreshTextField)
+            XCTAssertFalse(action.liftUsesTextField)
+            XCTAssertFalse(action.liftResignsFirstResponder)
+            XCTAssertFalse(action.resignsComposer)
+            XCTAssertFalse(action.resignsPassedTextField)
+            XCTAssertFalse(action.resignsFreshTextField)
+            XCTAssertFalse(action.routesThroughEndEditing)
+            XCTAssertFalse(action.invokesEndEditing)
+            XCTAssertFalse(action.usesUpDuration)
+            XCTAssertFalse(action.stacksLift)
+            XCTAssertFalse(action.roundsY)
+            XCTAssertFalse(action.clampsHeight)
+            XCTAssertFalse(action.clampsSize)
+            XCTAssertFalse(action.usesCurrentOrigin)
+            XCTAssertFalse(action.offsetsX)
+            XCTAssertFalse(action.hardcodesKeyboardHeight)
+            XCTAssertFalse(action.hardcodesViewSize)
+            XCTAssertTrue(action.readsKeyboardHeight)
+            XCTAssertFalse(action.readsUserInfo)
+            XCTAssertFalse(action.storesHeight)
+            XCTAssertTrue(action.usesKeyboardLift)
+            XCTAssertFalse(action.changesKeyboardLift)
+            XCTAssertFalse(action.loadsAvatar)
+            XCTAssertFalse(action.buildsImageURL)
+            XCTAssertFalse(action.invokesImageLoad)
+            XCTAssertFalse(action.changesHolderOrigin)
+            XCTAssertFalse(action.changesChatScroll)
+            XCTAssertFalse(action.scrollsChat)
+            XCTAssertFalse(action.restoresChatOffset)
+            XCTAssertFalse(action.changesComposerFrame)
+            XCTAssertFalse(action.addsComposerTap)
+            XCTAssertFalse(action.changesCellChrome)
+            XCTAssertFalse(action.changesHeaderChrome)
+            XCTAssertFalse(action.changesRowHeight)
+            XCTAssertFalse(action.groupsHours)
+            XCTAssertFalse(action.usesHeaderTitle)
+            XCTAssertFalse(action.trimsMessage)
+            XCTAssertFalse(action.trimsComposer)
+            XCTAssertFalse(action.readsComposerText)
+            XCTAssertFalse(action.clearsComposer)
+            XCTAssertFalse(action.usesIdentifiersMatch)
+            XCTAssertFalse(action.comparesViewer)
+            XCTAssertFalse(action.usesNoProductThumb)
+            XCTAssertFalse(action.schedulesTimer)
+            XCTAssertFalse(action.invalidatesTimer)
+            XCTAssertFalse(action.recordsAnalytics)
+            XCTAssertNil(action.pageName)
+            XCTAssertNotEqual(action.pageName, "" as String?)
+            XCTAssertNotEqual(action.pageName, "chat" as String?)
+            XCTAssertNotEqual(action.pageName, " hello " as String?)
+            XCTAssertFalse(action.observesOrientation)
+            XCTAssertFalse(action.readsTable)
+            XCTAssertFalse(action.readsContentOffset)
+            XCTAssertFalse(action.readsWindow)
+            XCTAssertFalse(action.readsTradeId)
+            XCTAssertFalse(action.dismissesChat)
+            XCTAssertFalse(action.reloadsTrades)
+            XCTAssertFalse(action.posts)
+            XCTAssertFalse(action.filtersDates)
+            XCTAssertFalse(action.replacesChat)
+            XCTAssertFalse(action.unwrapsJSON)
+            XCTAssertFalse(action.looksUpPeerNick)
+            let down = ChatViewController.chatKeyboardLift(
+                keyboardHeight: height,
+                viewSize: size,
+                up: false
+            )
+            XCTAssertEqual(down.duration, action.duration)
+            XCTAssertEqual(down.frame.origin.x, action.frame.origin.x)
+            XCTAssertEqual(down.frame.origin.y, action.frame.origin.y)
+            XCTAssertEqual(down.frame.size.width, action.frame.size.width)
+            XCTAssertEqual(down.frame.size.height, action.frame.size.height)
+            XCTAssertEqual(down.movementDistance, action.movementDistance)
+            XCTAssertFalse(down.offsetsY)
+            XCTAssertFalse(down.resignsFirstResponder)
+            XCTAssertFalse(down.usesTextField)
+            XCTAssertEqual(action.resignsComposer, down.resignsFirstResponder)
+            XCTAssertEqual(action.liftResignsFirstResponder, down.resignsFirstResponder)
+            let up = ChatViewController.chatKeyboardLift(
+                keyboardHeight: height,
+                viewSize: size,
+                up: true
+            )
+            XCTAssertEqual(up.duration, 0.3)
+            XCTAssertEqual(up.frame.origin.y, -height)
+            XCTAssertTrue(up.offsetsY)
+            XCTAssertFalse(up.resignsFirstResponder)
+            XCTAssertFalse(up.usesTextField)
+            XCTAssertNotEqual(action.duration, up.duration)
+            XCTAssertFalse(action.up)
+            XCTAssertFalse(action.usesUpDuration)
+            XCTAssertFalse(action.changesKeyboardLift)
+            if height != 0 {
+                XCTAssertNotEqual(action.frame.origin.y, up.frame.origin.y)
+            }
+            let resign = ChatViewController.chatEndEditing(
+                keyboardHeight: height,
+                viewSize: size
+            )
+            XCTAssertTrue(resign.createsFreshTextField)
+            XCTAssertTrue(resign.animatesFreshTextField)
+            XCTAssertFalse(resign.usesChatTextFieldForAnimation)
+            XCTAssertTrue(resign.resignsComposer)
+            XCTAssertFalse(resign.resignsFreshTextField)
+            XCTAssertFalse(resign.up)
+            XCTAssertEqual(resign.duration, 0.2)
+            XCTAssertEqual(resign.frame.origin.y, CGFloat(0))
+            XCTAssertFalse(resign.liftResignsFirstResponder)
+            XCTAssertFalse(resign.invokesEndEditing)
+            XCTAssertNotEqual(action.createsFreshTextField, resign.createsFreshTextField)
+            XCTAssertNotEqual(action.resignsComposer, resign.resignsComposer)
+            XCTAssertFalse(action.routesThroughEndEditing)
+            XCTAssertEqual(action.duration, resign.duration)
+            XCTAssertEqual(action.frame.origin.y, resign.frame.origin.y)
+            XCTAssertEqual(action.movementDistance, resign.movementDistance)
+            XCTAssertFalse(action.usesIdentifiersMatch)
+            XCTAssertFalse(resign.usesIdentifiersMatch)
+        }
+
+        let phone = CGSize(width: 320, height: 568)
+        let stored = ChatViewController().keyboardHeight
+        let action = finish(stored, phone)
+        assertDown(action, height: 150, size: phone)
+        XCTAssertEqual(action.movementDistance, CGFloat(-150))
+        XCTAssertNotEqual(action.frame.origin.y, CGFloat(-150))
+        XCTAssertNotEqual(action.frame.origin.y, CGFloat(150))
+        XCTAssertNotEqual(action.frame.origin.y, CGFloat(-300))
+        XCTAssertNotEqual(action.frame.origin.y, CGFloat(300))
+        XCTAssertNotEqual(action.frame.origin.y, CGFloat(418))
+        XCTAssertNotEqual(action.frame.origin.x, CGFloat(12))
+        XCTAssertNotEqual(action.frame.origin.x, CGFloat(121))
+        XCTAssertNotEqual(action.frame.origin.x, CGFloat(182))
+        XCTAssertFalse(action.resignsComposer)
+        XCTAssertFalse(action.resignsPassedTextField)
+        XCTAssertTrue(action.usesPassedTextField)
+        XCTAssertFalse(action.usesChatTextFieldOutlet)
+        XCTAssertFalse(action.usesIdentifiersMatch)
+        XCTAssertNotEqual(action.resignsComposer, ProductIdentityPolicy.identifiersMatch(nil, ""))
+        let again = finish(150, phone)
+        assertDown(again, height: 150, size: phone)
+        XCTAssertEqual(again.frame.origin.y, CGFloat(0))
+        XCTAssertEqual(again.duration, 0.2)
+        XCTAssertFalse(again.stacksLift)
+        XCTAssertEqual(again.animationName, "animateTextField")
+        XCTAssertNotEqual(again.animationName, "animateTextFieldanimateTextField")
+        XCTAssertFalse(again.resignsComposer)
+
+        let flat = finish(0, phone)
+        assertDown(flat, height: 0, size: phone)
+        XCTAssertEqual(flat.movementDistance, CGFloat(0))
+        XCTAssertEqual(flat.frame.origin.y, CGFloat(0))
+        XCTAssertTrue(flat.animatesDown)
+        XCTAssertTrue(flat.usesPassedTextField)
+        XCTAssertFalse(flat.resignsComposer)
+        XCTAssertFalse(flat.resignsPassedTextField)
+        XCTAssertFalse(flat.storesHeight)
+        XCTAssertFalse(flat.up)
+        XCTAssertFalse(flat.createsFreshTextField)
+
+        let dropped = finish(-40, phone)
+        assertDown(dropped, height: -40, size: phone)
+        XCTAssertEqual(dropped.movementDistance, CGFloat(40))
+        XCTAssertEqual(dropped.frame.origin.y, CGFloat(0))
+        XCTAssertNotEqual(dropped.frame.origin.y, CGFloat(40))
+        XCTAssertNotEqual(dropped.frame.origin.y, CGFloat(-40))
+        XCTAssertFalse(dropped.clampsHeight)
+        XCTAssertEqual(dropped.duration, 0.2)
+        XCTAssertFalse(dropped.resignsComposer)
+        XCTAssertFalse(dropped.resignsPassedTextField)
+        XCTAssertTrue(dropped.usesPassedTextField)
+
+        let typed = finish(216, phone)
+        assertDown(typed, height: 216, size: phone)
+        XCTAssertEqual(typed.movementDistance, CGFloat(-216))
+        XCTAssertEqual(typed.frame.origin.y, CGFloat(0))
+        XCTAssertNotEqual(typed.frame.origin.y, CGFloat(-216))
+        XCTAssertNotEqual(typed.duration, 0.3)
+        XCTAssertFalse(typed.readsUserInfo)
+        XCTAssertFalse(typed.storesHeight)
+        XCTAssertFalse(typed.up)
+        XCTAssertFalse(typed.usesChatTextFieldOutlet)
+        let textInfo: [AnyHashable: Any] = [UIKeyboardFrameEndUserInfoKey: "216"]
+        let textUpdate = ChatViewController.chatKeyboardHeight(userInfo: textInfo)
+        XCTAssertFalse(textUpdate.storesHeight)
+        XCTAssertNil(textUpdate.height)
+        XCTAssertFalse(textUpdate.animatesUp)
+        XCTAssertFalse(textUpdate.resignsFirstResponder)
+        XCTAssertFalse(textUpdate.usesTextField)
+        let spacedInfo: [AnyHashable: Any] = [UIKeyboardFrameEndUserInfoKey: " 216 "]
+        XCTAssertFalse(ChatViewController.chatKeyboardHeight(userInfo: spacedInfo).storesHeight)
+        XCTAssertNil(ChatViewController.chatKeyboardHeight(userInfo: nil).height)
+        let endRect = CGRect(x: 12, y: 400, width: 375, height: 216)
+        let endInfo: [AnyHashable: Any] = [
+            UIKeyboardFrameEndUserInfoKey: NSValue(cgRect: endRect)
+        ]
+        let endUpdate = ChatViewController.chatKeyboardHeight(userInfo: endInfo)
+        XCTAssertTrue(endUpdate.storesHeight)
+        XCTAssertEqual(endUpdate.height, CGFloat(216) as CGFloat?)
+        XCTAssertTrue(endUpdate.animatesUp)
+        XCTAssertFalse(endUpdate.usesTextField)
+        XCTAssertFalse(endUpdate.resignsFirstResponder)
+        XCTAssertFalse(endUpdate.usesOrigin)
+        XCTAssertFalse(endUpdate.usesWidth)
+        XCTAssertNotEqual(endUpdate.height, CGFloat(400) as CGFloat?)
+        XCTAssertNotEqual(endUpdate.height, CGFloat(12) as CGFloat?)
+        XCTAssertFalse(typed.storesHeight)
+        XCTAssertFalse(typed.readsUserInfo)
+        XCTAssertNotEqual(typed.up, endUpdate.animatesUp)
+        let showLift = ChatViewController.chatKeyboardLift(
+            keyboardHeight: 216,
+            viewSize: phone,
+            up: true
+        )
+        XCTAssertEqual(showLift.duration, 0.3)
+        XCTAssertEqual(showLift.frame.origin.y, CGFloat(-216))
+        XCTAssertFalse(showLift.resignsFirstResponder)
+        XCTAssertNotEqual(typed.duration, showLift.duration)
+        XCTAssertNotEqual(typed.frame.origin.y, showLift.frame.origin.y)
+
+        let fracSize = CGSize(width: 320.5, height: 480.25)
+        let frac = finish(100.5, fracSize)
+        assertDown(frac, height: 100.5, size: fracSize)
+        XCTAssertEqual(frac.movementDistance, CGFloat(-100.5))
+        XCTAssertNotEqual(frac.movementDistance, CGFloat(-100))
+        XCTAssertNotEqual(frac.movementDistance, CGFloat(-101))
+        XCTAssertEqual(frac.frame.origin.y, CGFloat(0))
+        XCTAssertEqual(frac.frame.size.width, CGFloat(320.5))
+        XCTAssertEqual(frac.frame.size.height, CGFloat(480.25))
+        XCTAssertFalse(frac.roundsY)
+        XCTAssertFalse(frac.clampsSize)
+        XCTAssertFalse(frac.resignsComposer)
+
+        let empty = finish(150, CGSize.zero)
+        assertDown(empty, height: 150, size: CGSize.zero)
+        XCTAssertEqual(empty.frame.size.width, CGFloat(0))
+        XCTAssertEqual(empty.frame.size.height, CGFloat(0))
+        XCTAssertTrue(empty.animatesDown)
+        XCTAssertFalse(empty.resignsComposer)
+        XCTAssertTrue(empty.usesPassedTextField)
+        XCTAssertEqual(empty.frame.origin.y, CGFloat(0))
+
+        let narrow = CGSize(width: -3, height: 40)
+        let negative = finish(216, narrow)
+        assertDown(negative, height: 216, size: narrow)
+        XCTAssertEqual(negative.frame.size.width, CGFloat(-3))
+        XCTAssertEqual(negative.frame.size.height, CGFloat(40))
+        XCTAssertNotEqual(negative.frame.size.width, CGFloat(0))
+        XCTAssertNotEqual(negative.frame.size.width, CGFloat(3))
+        XCTAssertFalse(negative.clampsSize)
+        XCTAssertFalse(negative.resignsComposer)
+        XCTAssertFalse(negative.resignsPassedTextField)
+
+        XCTAssertEqual(CommonUtils.nonEmptyTrimmed(" hello "), "hello" as String?)
+        XCTAssertFalse(action.trimsComposer)
+        XCTAssertFalse(action.readsComposerText)
+        XCTAssertFalse(action.clearsComposer)
+        XCTAssertNotEqual(action.pageName, "hello" as String?)
+        XCTAssertNil(action.pageName)
+
+        let comment = NSMutableDictionary()
+        comment.setValue(" hello ", forKey: "message")
+        comment.setValue(" bike ", forKey: "user_id")
+        let own = ChatViewController.chatCellChrome(
+            comment: comment,
+            viewerId: " bike ",
+            userNick: "Ada",
+            youLabel: "You"
+        )
+        XCTAssertTrue(own.appliesChrome)
+        XCTAssertTrue(own.isOwnMessage)
+        XCTAssertFalse(own.trimsAuthor)
+        XCTAssertFalse(own.buildsImageURL)
+        XCTAssertEqual(own.imageUserId, " bike ")
+        XCTAssertNotEqual(own.imageUserId, "bike")
+        XCTAssertEqual(own.messageText, " hello ")
+        XCTAssertNotEqual(own.messageText, "hello")
+        XCTAssertEqual(own.holderOriginX, CGFloat(121))
+        XCTAssertNotEqual(own.holderOriginX, CGFloat(182))
+        let ownAvatar = ChatViewController.chatCellAvatar(
+            appliesChrome: own.appliesChrome,
+            showsLeftImage: own.showsLeftImage,
+            showsRightImage: own.showsRightImage,
+            imageUserId: own.imageUserId
+        )
+        XCTAssertTrue(ownAvatar.loadsLeftImage)
+        XCTAssertFalse(ownAvatar.loadsRightImage)
+        XCTAssertFalse(ownAvatar.invokesEndEditing)
+        XCTAssertFalse(ownAvatar.changesKeyboardLift)
+        XCTAssertFalse(ownAvatar.readsKeyboardHeight)
+        XCTAssertEqual(ownAvatar.imageUserId, " bike " as String?)
+        XCTAssertEqual(ownAvatar.encodedUserId, "bike" as String?)
+        XCTAssertEqual(
+            ownAvatar.leftImageURL,
+            (HulaConstants.apiURL + "users/bike/image") as String?
+        )
+        XCTAssertFalse(action.loadsAvatar)
+        XCTAssertFalse(action.buildsImageURL)
+        XCTAssertFalse(action.changesHolderOrigin)
+        XCTAssertFalse(action.invokesEndEditing)
+        XCTAssertNotEqual(action.frame.origin.x, own.holderOriginX)
+
+        let other = ChatViewController.chatCellChrome(
+            comment: comment,
+            viewerId: "me",
+            userNick: "Ada",
+            youLabel: "You"
+        )
+        XCTAssertEqual(other.holderOriginX, CGFloat(182))
+        XCTAssertFalse(other.showsLeftImage)
+        XCTAssertTrue(other.showsRightImage)
+        XCTAssertEqual(other.imageUserId, " bike ")
+        let otherAvatar = ChatViewController.chatCellAvatar(
+            appliesChrome: other.appliesChrome,
+            showsLeftImage: other.showsLeftImage,
+            showsRightImage: other.showsRightImage,
+            imageUserId: other.imageUserId
+        )
+        XCTAssertTrue(otherAvatar.loadsRightImage)
+        XCTAssertFalse(otherAvatar.loadsLeftImage)
+        XCTAssertEqual(
+            otherAvatar.rightImageURL,
+            (HulaConstants.apiURL + "users/bike/image") as String?
+        )
+        XCTAssertFalse(otherAvatar.stacksImages)
+        XCTAssertFalse(otherAvatar.invokesEndEditing)
+        XCTAssertNil(otherAvatar.pageName)
+
+        let shrink = ChatViewController.chatDataScroll(
+            previousSectionCount: 3,
+            previousHash: 1,
+            nextSectionCount: 1,
+            nextHash: 1,
+            forze: false,
+            savedOffset: CGPoint(x: 12, y: -4),
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        XCTAssertTrue(shrink.scrolls)
+        XCTAssertEqual(shrink.bottomY, CGFloat(300) as CGFloat?)
+        XCTAssertEqual(shrink.bottomX, CGFloat(0) as CGFloat?)
+        XCTAssertNotEqual(shrink.bottomY, CGFloat(600) as CGFloat?)
+        XCTAssertFalse(shrink.requiresEveryReason)
+        XCTAssertFalse(shrink.ignoresShrink)
+        XCTAssertFalse(shrink.usesSavedXForBottom)
+        XCTAssertFalse(action.scrollsChat)
+        XCTAssertFalse(action.changesChatScroll)
+        let same = ChatViewController.chatDataScroll(
+            previousSectionCount: 0,
+            previousHash: 0,
+            nextSectionCount: 0,
+            nextHash: 0,
+            forze: false,
+            savedOffset: CGPoint(x: 12, y: -4),
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        XCTAssertFalse(same.scrolls)
+        XCTAssertNil(same.bottomY)
+        XCTAssertNotEqual(same.bottomY, CGFloat(0) as CGFloat?)
+        let fraction = ChatViewController.chatDataScroll(
+            previousSectionCount: 0,
+            previousHash: 0,
+            nextSectionCount: 1,
+            nextHash: 0,
+            forze: false,
+            savedOffset: CGPoint(x: 12, y: -4),
+            contentHeight: 100.5,
+            frameHeight: 40.25
+        )
+        XCTAssertEqual(fraction.bottomY, CGFloat(60.25) as CGFloat?)
+        XCTAssertFalse(fraction.roundsBottomY)
+        let negativeScroll = ChatViewController.chatDataScroll(
+            previousSectionCount: -1,
+            previousHash: 0,
+            nextSectionCount: 0,
+            nextHash: 0,
+            forze: false,
+            savedOffset: CGPoint(x: 12, y: -4),
+            contentHeight: -10,
+            frameHeight: 40
+        )
+        XCTAssertTrue(negativeScroll.scrolls)
+        XCTAssertEqual(negativeScroll.bottomY, CGFloat(-50) as CGFloat?)
+        XCTAssertFalse(negativeScroll.clampsBottomY)
+        XCTAssertFalse(negativeScroll.clampsSectionCount)
+
+        let load = ChatViewController.chatComposerFrame(phase: .didLoad)
+        XCTAssertEqual(load.cornerRadius, CGFloat(15) as CGFloat?)
+        XCTAssertEqual(load.borderWidth, CGFloat(1.0) as CGFloat?)
+        XCTAssertEqual(load.borderAlpha, CGFloat(0.8) as CGFloat?)
+        XCTAssertEqual(load.recognizerKind, "tap" as String?)
+        XCTAssertEqual(NSStringFromSelector(load.tapSelector), "endEditing")
+        XCTAssertNotEqual(NSStringFromSelector(load.tapSelector), "endEditing:")
+        XCTAssertNotEqual(NSStringFromSelector(load.tapSelector), "textFieldDidEndEditing:")
+        XCTAssertFalse(load.invokesEndEditing)
+        XCTAssertFalse(load.resignsFirstResponder)
+        XCTAssertFalse(load.usesTextField)
+        XCTAssertFalse(load.changesKeyboardLift)
+        XCTAssertFalse(load.customizesTapCount)
+        XCTAssertFalse(action.addsComposerTap)
+        XCTAssertFalse(action.changesComposerFrame)
+        XCTAssertEqual(action.resignsComposer, load.resignsFirstResponder)
+        XCTAssertFalse(action.invokesEndEditing)
+        let composerAppear = ChatViewController.chatComposerFrame(phase: .willAppear)
+        XCTAssertNil(composerAppear.cornerRadius)
+        XCTAssertFalse(composerAppear.addsTapRecognizer)
+        XCTAssertFalse(composerAppear.appliesChrome)
+        XCTAssertNil(composerAppear.borderAlpha)
+
+        let orient = ChatViewController.chatOrientationObserver(phase: .didLoad)
+        XCTAssertEqual(orient.phaseName, "viewDidLoad")
+        XCTAssertTrue(orient.addsObserver)
+        XCTAssertEqual(orient.allowRotation, true as Bool?)
+        XCTAssertEqual(NSStringFromSelector(orient.selector), "rotated")
+        XCTAssertNotEqual(NSStringFromSelector(orient.selector), "rotated:")
+        XCTAssertFalse(orient.invokesHandler)
+        let orientGone = ChatViewController.chatOrientationObserver(phase: .willDisappear)
+        XCTAssertFalse(orientGone.removesObserver)
+        XCTAssertNil(orientGone.allowRotation)
+        XCTAssertNotEqual(orientGone.allowRotation, false as Bool?)
+        XCTAssertFalse(action.observesOrientation)
+
+        let screen = ChatViewController.chatAppearAnalytics(phase: .willAppear)
+        XCTAssertTrue(screen.recordsAnalytics)
+        XCTAssertEqual(screen.pageName, "chat" as String?)
+        XCTAssertFalse(action.recordsAnalytics)
+        XCTAssertNil(action.pageName)
+        XCTAssertNotEqual(action.pageName, screen.pageName)
+        let screenLoad = ChatViewController.chatAppearAnalytics(phase: .didLoad)
+        XCTAssertFalse(screenLoad.recordsAnalytics)
+        XCTAssertNil(screenLoad.pageName)
+
+        let timerLoad = ChatViewController.chatRefreshTimer(phase: .didLoad)
+        XCTAssertEqual(timerLoad.interval, 4 as TimeInterval?)
+        XCTAssertFalse(timerLoad.invalidatesExisting)
+        XCTAssertEqual(NSStringFromSelector(timerLoad.selector), "refreshChat:")
+        XCTAssertFalse(action.schedulesTimer)
+        let timerAppear = ChatViewController.chatRefreshTimer(phase: .willAppear)
+        XCTAssertEqual(timerAppear.interval, 10 as TimeInterval?)
+        let timerGone = ChatViewController.chatRefreshTimer(phase: .willDisappear)
+        XCTAssertNil(timerGone.interval)
+        XCTAssertNotEqual(timerGone.interval, 0 as TimeInterval?)
+        XCTAssertFalse(timerGone.schedules)
+        XCTAssertTrue(timerGone.invalidatesExisting)
+
+        let missingObserver = ChatViewController.chatKeyboardObserver(window: nil)
+        XCTAssertTrue(missingObserver.objectsMatch)
+        XCTAssertEqual(missingObserver.notificationName, NSNotification.Name.UIKeyboardWillShow)
+        XCTAssertFalse(missingObserver.observesOrientation)
+        let negativeWindow = UIWindow(frame: CGRect(x: 0, y: 0, width: -3, height: 40))
+        let negativeObserver = ChatViewController.chatKeyboardObserver(window: negativeWindow)
+        XCTAssertEqual(negativeWindow.frame.size.width, CGFloat(-3))
+        XCTAssertFalse(negativeObserver.objectsMatch)
+        XCTAssertFalse(negativeObserver.clampsWindow)
+        XCTAssertFalse(action.readsWindow)
+
+        let close = ChatViewController.chatCloseDismiss(
+            tradeId: " bike ",
+            draft: " hello ",
+            httpOk: true,
+            json: NSDictionary()
+        )
+        XCTAssertTrue(close.dismissesChat)
+        XCTAssertTrue(close.reloadsTrades)
+        XCTAssertEqual(close.tradeId, " bike ")
+        XCTAssertNotEqual(close.tradeId, "bike")
+        XCTAssertFalse(action.dismissesChat)
+        XCTAssertFalse(action.reloadsTrades)
+        XCTAssertFalse(action.readsTradeId)
+
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.portrait))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.portraitUpsideDown))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.landscapeLeft))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.faceUp))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.unknown))
+        XCTAssertNil(HLSwappViewController.chatSegueBadgeHide(
+            resolvedTrade: nil,
+            storedPeerId: " bike "
+        ).hidesCurrentChatBadge)
+        XCTAssertFalse(TradeTurnPolicy.showsWaitingForReply(
+            turnUserId: "peer",
+            viewerId: "me",
+            waitingTurnEnabled: false
+        ))
+        XCTAssertFalse(TradeTurnPolicy.shouldBlockOffer(
+            turnUserId: "peer",
+            viewerId: "me",
+            buttonTag: 1,
+            productsReceivedTag: productsReceivedTag,
+            turnGateEnabled: false
+        ))
+    }
+
     private func nickJSON(_ raw: String) -> Any? {
         guard let data = raw.data(using: String.Encoding.utf8) else {
             return nil
