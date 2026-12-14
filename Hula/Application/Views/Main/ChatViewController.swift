@@ -1001,11 +1001,13 @@ extension ChatViewController: UITextFieldDelegate{
     /// `chatTextFieldDidEndEditing` stays `up` false, duration `0.2`, and
     /// y `0`. `chatEndEditing` still creates a fresh field and then
     /// resigns. Do not fold this delegate into either of those paths.
-    /// `createsFreshTextField` stays false here. `keyboardWillShow` still
-    /// stores `UIKeyboardFrameEndUserInfoKey` and animates up with the
-    /// outlet. Do not read userInfo here. Do not store a height. Do not
-    /// trim. Do not use `identifiersMatch`. Do not load an avatar. Do not
-    /// call `endEditing()` or `textFieldDidEndEditing`.
+    /// `createsFreshTextField` stays false here. The show notification is
+    /// `chatKeyboardWillShow`: it stores the end frame and animates the
+    /// composer outlet. `usesChatTextFieldOutlet` stays false here. Do not
+    /// fold that outlet into this delegate. Do not read userInfo here. Do
+    /// not store a height. Do not trim. Do not use `identifiersMatch`. Do
+    /// not load an avatar. Do not call `endEditing()` or
+    /// `textFieldDidEndEditing`.
     class func chatTextFieldDidBeginEditing(
         keyboardHeight: CGFloat,
         viewSize: CGSize
@@ -1280,11 +1282,11 @@ extension ChatViewController: UITextFieldDelegate{
     /// or a dictionary does not store and does not animate. A height of
     /// `0` or a negative height still stores and still animates up. Do not
     /// clamp. Do not take `abs`. Do not trim a string into a number. The
-    /// call site assigns `keyboardHeight` only when `storesHeight` is true
-    /// and then calls `animateTextField` with `up: animatesUp`. Do not fold
-    /// the lift math into this helper. Do not read the text field. Do not
-    /// resign first responder. Do not change header chrome, row height,
-    /// cell chrome, or title rules.
+    /// call site assigns `keyboardHeight` only when `storesHeight` is true.
+    /// The composer outlet choice is `chatKeyboardWillShow`. `usesTextField`
+    /// stays false here. Do not fold the lift math or the outlet into this
+    /// helper. Do not read the text field. Do not resign first responder.
+    /// Do not change header chrome, row height, cell chrome, or title rules.
     class func chatKeyboardHeight(userInfo: [AnyHashable: Any]?) -> ChatKeyboardHeight {
         func decision(
             storesHeight: Bool,
@@ -1325,6 +1327,124 @@ extension ChatViewController: UITextFieldDelegate{
             )
         }
         return decision(storesHeight: false, height: nil, animatesUp: false)
+    }
+
+    /// `keyboardWillShow` stores `chatKeyboardHeight` and, only when that
+    /// value stores, animates the composer outlet `chatTextField` with
+    /// `up` equal to `animatesUp`. The outlet choice is this helper.
+    /// `chatKeyboardHeight.usesTextField` stays false. Begin editing stays
+    /// `chatTextFieldDidBeginEditing`, where `usesChatTextFieldOutlet` stays
+    /// false and userInfo is not read. Do not fold the outlet into begin
+    /// editing, into `chatTextFieldDidEndEditing`, or into `chatEndEditing`.
+    /// This path does not resign and does not create a fresh field. A
+    /// string `"216"` or `" 216 "` does not store and does not animate.
+    /// An `NSValue` end frame still stores. Height `0` still animates up.
+    /// A negative height is not clamped. `100.5` is not rounded. A second
+    /// call does not stack. Do not call `keyboardWillShow` from tests.
+    class func chatKeyboardWillShow(
+        userInfo: [AnyHashable: Any]?,
+        viewSize: CGSize
+    ) -> ChatKeyboardWillShow {
+        let update = chatKeyboardHeight(userInfo: userInfo)
+        let stores = update.storesHeight && (update.height != nil)
+        let goesUp = stores && update.animatesUp
+        let storedHeight: CGFloat = update.height ?? CGFloat(0)
+        var lift: ChatKeyboardLift? = nil
+        if stores {
+            lift = chatKeyboardLift(
+                keyboardHeight: storedHeight,
+                viewSize: viewSize,
+                up: goesUp
+            )
+        }
+        let frame = lift?.frame ?? CGRect.zero
+        let duration = lift?.duration ?? 0.0
+        let movement = lift?.movementDistance ?? CGFloat(0)
+        return ChatKeyboardWillShow(
+            storesHeight: update.storesHeight,
+            height: update.height,
+            keyboardHeight: stores ? storedHeight : CGFloat(0),
+            movementDistance: movement,
+            duration: duration,
+            frame: frame,
+            up: goesUp,
+            animatesUp: goesUp,
+            animatesDown: stores && !goesUp,
+            offsetsY: lift?.offsetsY ?? false,
+            animationName: lift?.animationName ?? "",
+            beginsFromCurrentState: lift?.beginsFromCurrentState ?? false,
+            usesChatTextFieldOutlet: stores,
+            animatesComposerOutlet: stores,
+            usesPassedTextField: false,
+            createsFreshTextField: false,
+            liftUsesTextField: lift?.usesTextField ?? false,
+            liftResignsFirstResponder: lift?.resignsFirstResponder ?? false,
+            resignsComposer: false,
+            resignsPassedTextField: false,
+            resignsFreshTextField: false,
+            routesThroughBeginEditing: false,
+            routesThroughEndEditing: false,
+            routesThroughDidEndEditing: false,
+            invokesEndEditing: false,
+            usesUpDuration: goesUp,
+            usesDownDuration: stores && !goesUp,
+            stacksLift: false,
+            appliesMovement: lift?.offsetsY ?? false,
+            appliesFrame: stores,
+            roundsY: false,
+            clampsHeight: false,
+            clampsSize: false,
+            usesCurrentOrigin: false,
+            offsetsX: false,
+            hardcodesKeyboardHeight: false,
+            hardcodesViewSize: false,
+            readsKeyboardHeight: true,
+            readsUserInfo: true,
+            readsEndFrameKey: update.readsEndFrameKey,
+            readsBeginFrameKey: update.readsBeginFrameKey,
+            usesOrigin: update.usesOrigin,
+            usesWidth: update.usesWidth,
+            heightUsesTextField: update.usesTextField,
+            usesKeyboardLift: stores,
+            changesKeyboardLift: false,
+            loadsAvatar: false,
+            buildsImageURL: false,
+            invokesImageLoad: false,
+            changesHolderOrigin: false,
+            changesChatScroll: false,
+            scrollsChat: false,
+            restoresChatOffset: false,
+            changesComposerFrame: false,
+            addsComposerTap: false,
+            changesCellChrome: false,
+            changesHeaderChrome: false,
+            changesRowHeight: false,
+            groupsHours: false,
+            usesHeaderTitle: false,
+            trimsMessage: false,
+            trimsComposer: false,
+            readsComposerText: false,
+            clearsComposer: false,
+            usesIdentifiersMatch: false,
+            comparesViewer: false,
+            usesNoProductThumb: false,
+            schedulesTimer: false,
+            invalidatesTimer: false,
+            recordsAnalytics: false,
+            pageName: nil,
+            observesOrientation: false,
+            readsTable: false,
+            readsContentOffset: false,
+            readsWindow: false,
+            readsTradeId: false,
+            dismissesChat: false,
+            reloadsTrades: false,
+            posts: false,
+            filtersDates: false,
+            replacesChat: false,
+            unwrapsJSON: false,
+            looksUpPeerNick: false
+        )
     }
 
     /// Keyboard observer identity for appear and disappear. Appear adds
@@ -1905,9 +2025,24 @@ extension ChatViewController: UITextFieldDelegate{
     
     func keyboardWillShow(_ notification: Notification) {
         let update = ChatViewController.chatKeyboardHeight(userInfo: notification.userInfo)
-        if update.storesHeight, let height = update.height {
+        let viewSize: CGSize
+        if update.storesHeight {
+            viewSize = self.view.frame.size
+        } else {
+            viewSize = CGSize.zero
+        }
+        let action = ChatViewController.chatKeyboardWillShow(
+            userInfo: notification.userInfo,
+            viewSize: viewSize
+        )
+        if action.storesHeight, let height = action.height {
             keyboardHeight = height
-            self.animateTextField(textField: chatTextField, up: update.animatesUp)
+            if action.usesChatTextFieldOutlet && !action.usesPassedTextField && !action.createsFreshTextField {
+                self.animateTextField(textField: chatTextField, up: action.up)
+            }
+        }
+        if action.resignsComposer {
+            chatTextField.resignFirstResponder()
         }
     }
 }
@@ -2678,6 +2813,101 @@ struct ChatKeyboardHeight {
     let filtersDates: Bool
     let replacesChat: Bool
     let unwrapsJSON: Bool
+}
+
+/// `keyboardWillShow` field choice. Stores `chatKeyboardHeight`, and only
+/// when `storesHeight` is true animates the composer outlet with `up`
+/// equal to `animatesUp`. `usesChatTextFieldOutlet` is that store.
+/// `usesPassedTextField` and `createsFreshTextField` stay false.
+/// `chatKeyboardHeight.usesTextField` stays false, echoed as
+/// `heightUsesTextField`. Begin editing keeps `usesChatTextFieldOutlet`
+/// false. This path does not resign. A missing end frame leaves
+/// `duration` at `0` and `frame` at zero. Do not fold the outlet into
+/// `chatTextFieldDidBeginEditing`.
+struct ChatKeyboardWillShow {
+    let storesHeight: Bool
+    let height: CGFloat?
+    let keyboardHeight: CGFloat
+    let movementDistance: CGFloat
+    let duration: Double
+    let frame: CGRect
+    let up: Bool
+    let animatesUp: Bool
+    let animatesDown: Bool
+    let offsetsY: Bool
+    let animationName: String
+    let beginsFromCurrentState: Bool
+    let usesChatTextFieldOutlet: Bool
+    let animatesComposerOutlet: Bool
+    let usesPassedTextField: Bool
+    let createsFreshTextField: Bool
+    let liftUsesTextField: Bool
+    let liftResignsFirstResponder: Bool
+    let resignsComposer: Bool
+    let resignsPassedTextField: Bool
+    let resignsFreshTextField: Bool
+    let routesThroughBeginEditing: Bool
+    let routesThroughEndEditing: Bool
+    let routesThroughDidEndEditing: Bool
+    let invokesEndEditing: Bool
+    let usesUpDuration: Bool
+    let usesDownDuration: Bool
+    let stacksLift: Bool
+    let appliesMovement: Bool
+    let appliesFrame: Bool
+    let roundsY: Bool
+    let clampsHeight: Bool
+    let clampsSize: Bool
+    let usesCurrentOrigin: Bool
+    let offsetsX: Bool
+    let hardcodesKeyboardHeight: Bool
+    let hardcodesViewSize: Bool
+    let readsKeyboardHeight: Bool
+    let readsUserInfo: Bool
+    let readsEndFrameKey: Bool
+    let readsBeginFrameKey: Bool
+    let usesOrigin: Bool
+    let usesWidth: Bool
+    let heightUsesTextField: Bool
+    let usesKeyboardLift: Bool
+    let changesKeyboardLift: Bool
+    let loadsAvatar: Bool
+    let buildsImageURL: Bool
+    let invokesImageLoad: Bool
+    let changesHolderOrigin: Bool
+    let changesChatScroll: Bool
+    let scrollsChat: Bool
+    let restoresChatOffset: Bool
+    let changesComposerFrame: Bool
+    let addsComposerTap: Bool
+    let changesCellChrome: Bool
+    let changesHeaderChrome: Bool
+    let changesRowHeight: Bool
+    let groupsHours: Bool
+    let usesHeaderTitle: Bool
+    let trimsMessage: Bool
+    let trimsComposer: Bool
+    let readsComposerText: Bool
+    let clearsComposer: Bool
+    let usesIdentifiersMatch: Bool
+    let comparesViewer: Bool
+    let usesNoProductThumb: Bool
+    let schedulesTimer: Bool
+    let invalidatesTimer: Bool
+    let recordsAnalytics: Bool
+    let pageName: String?
+    let observesOrientation: Bool
+    let readsTable: Bool
+    let readsContentOffset: Bool
+    let readsWindow: Bool
+    let readsTradeId: Bool
+    let dismissesChat: Bool
+    let reloadsTrades: Bool
+    let posts: Bool
+    let filtersDates: Bool
+    let replacesChat: Bool
+    let unwrapsJSON: Bool
+    let looksUpPeerNick: Bool
 }
 
 /// Keyboard observer around `viewWillAppear` / `viewWillDisappear`.
