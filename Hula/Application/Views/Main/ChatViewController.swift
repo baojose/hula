@@ -335,6 +335,123 @@ class ChatViewController: UIViewController {
         )
     }
 
+    /// When `sendChatTextAction` clears, hops to the main queue, and reloads
+    /// trades. Preflight is `chatSendClear` with `httpOk: false` and
+    /// `json: nil`. This phase ignores any other status or body, so a
+    /// dictionary and `httpOk` true still do not clear, do not hop, and do
+    /// not reload. A length alert (`characters.count > 300`, with no trim
+    /// before that count) returns before the POST. A blank trade id, a
+    /// blank draft, and 300 spaces also return before the POST. None of
+    /// those reload. `reloadsTrades` stays false on preflight even when
+    /// `posts` is true. `chatSendTradeReload` would already report
+    /// `reloadsTrades == posts`. Do not fold that reload into preflight.
+    /// The callback runs only after a post. The composer is cleared and
+    /// `refreshChat(forze: true)` runs only inside `DispatchQueue.main`,
+    /// and only when `clearsTextField` is true. The call site does not
+    /// read `refreshesChat`. `chatSendTradeReload` stays outside that hop.
+    /// Its `reloadsTrades` stays `posts`, including when the draft stays.
+    /// Its `refreshesChat` stays false. `dismissesChat` stays false. Do
+    /// not fold the reload into the clear. Do not call
+    /// `sendChatTextAction` from tests. Do not start a live HTTP request.
+    class func chatSendCallbackSchedule(
+        apiBase: String,
+        tradeId: String,
+        draft: String?,
+        httpOk: Bool,
+        json: Any?,
+        phase: ChatSendSchedulePhase
+    ) -> ChatSendCallbackSchedule {
+        let isPreflight: Bool
+        let evaluatedOk: Bool
+        let evaluatedJSON: Any?
+        let phaseName: String
+        switch phase {
+        case .preflight:
+            isPreflight = true
+            evaluatedOk = false
+            evaluatedJSON = nil
+            phaseName = "preflight"
+        case .callback:
+            isPreflight = false
+            evaluatedOk = httpOk
+            evaluatedJSON = json
+            phaseName = "callback"
+        }
+        let send = chatSendClear(
+            apiBase: apiBase,
+            tradeId: tradeId,
+            draft: draft,
+            httpOk: evaluatedOk,
+            json: evaluatedJSON
+        )
+        let reload = chatSendTradeReload(
+            apiBase: apiBase,
+            tradeId: tradeId,
+            draft: draft,
+            httpOk: evaluatedOk,
+            json: evaluatedJSON
+        )
+        let entered = !isPreflight && send.posts
+        let hopsClear = entered && send.clearsTextField
+        let reloads = entered && reload.reloadsTrades
+        return ChatSendCallbackSchedule(
+            phaseName: phaseName,
+            isPreflight: isPreflight,
+            isCallback: !isPreflight,
+            tradeId: send.tradeId,
+            draft: send.draft,
+            message: send.message,
+            showsLengthAlert: send.showsLengthAlert,
+            posts: send.posts,
+            requestURL: send.requestURL,
+            postString: send.postString,
+            returnsBeforePost: !send.posts,
+            entersCallback: entered,
+            forcesPreflightHTTPFailure: isPreflight,
+            forcesPreflightNilJSON: isPreflight,
+            ignoresPassedHTTPStatus: isPreflight,
+            ignoresPassedJSON: isPreflight,
+            readsPassedHTTPStatus: !isPreflight,
+            readsPassedJSON: !isPreflight,
+            clearsTextField: hopsClear,
+            readsClearsTextField: entered,
+            readsRefreshesChat: false,
+            clearRefreshesChat: hopsClear && send.refreshesChat,
+            hopsClearToMain: hopsClear,
+            clearsOnMain: hopsClear,
+            refreshesOnMain: hopsClear,
+            refreshForze: hopsClear,
+            keptDraft: send.keptDraft,
+            reloadOutsideHop: reloads,
+            hopsReloadToMain: false,
+            reloadsTrades: reloads,
+            reloadRefreshesChat: false,
+            foldsReloadIntoClear: false,
+            dismissesChat: false,
+            waitsForReload: false,
+            requiresReloadSuccess: false,
+            replacesChat: false,
+            filtersDates: false,
+            unwrapsJSON: false,
+            usesIdentifiersMatch: false,
+            trimsTradeId: false,
+            trimsBeforeLengthCount: false,
+            trimsComposer: false,
+            resignsComposer: false,
+            createsFreshTextField: false,
+            readsUserInfo: false,
+            storesHeight: false,
+            usesChatTextFieldOutlet: false,
+            schedulesTimer: false,
+            loadsAvatar: false,
+            changesChatScroll: false,
+            changesComposerFrame: false,
+            pageName: nil,
+            invokesEndEditing: false,
+            stacksClear: false
+        )
+    }
+
     /// Close button. `closeChatAction` calls `getTrades` and then dismisses
     /// on the main queue. It does not wait for that callback, and it does
     /// not read `succ`. A blank trade id (`""`, `" "`, `"   "`, `"\n"`,
@@ -737,14 +854,15 @@ class ChatViewController: UIViewController {
     @IBAction func sendChatTextAction(_ sender: Any) {
         let raw = self.chatTextField.text ?? ""
         let tradeId = self.trade_id
-        let decision = ChatViewController.chatSendClear(
+        let preflight = ChatViewController.chatSendCallbackSchedule(
             apiBase: HulaConstants.apiURL,
             tradeId: tradeId,
             draft: raw,
             httpOk: false,
-            json: nil
+            json: nil,
+            phase: .preflight
         )
-        if decision.showsLengthAlert {
+        if preflight.showsLengthAlert {
             let alert = UIAlertController(
                 title: NSLocalizedString("Message too long", comment: ""),
                 message: NSLocalizedString("Please keep trade chat messages to 300 characters or fewer.", comment: ""),
@@ -754,9 +872,9 @@ class ChatViewController: UIViewController {
             self.present(alert, animated: true, completion: nil)
             return
         }
-        guard decision.posts,
-            let queryURL = decision.requestURL,
-            let postBody = decision.postString else {
+        guard preflight.posts,
+            let queryURL = preflight.requestURL,
+            let postBody = preflight.postString else {
             return
         }
         //print("Sending...")
@@ -764,32 +882,24 @@ class ChatViewController: UIViewController {
         HLDataManager.sharedInstance.httpPost(urlstr: queryURL, postString: postBody, isPut: false, taskCallback: { (ok, json) in
             //print("done")
             //print(ok)
-            // Clear only for an ok dictionary. Do not unwrap json. A
-            // dictionary array is a poll body and must keep the draft.
-            let outcome = ChatViewController.chatSendClear(
+            // Clear and refresh only on the main hop, and only when
+            // clearsTextField is true. Do not read refreshesChat. Reload
+            // trades outside that hop, including when the draft stays.
+            let outcome = ChatViewController.chatSendCallbackSchedule(
                 apiBase: HulaConstants.apiURL,
                 tradeId: tradeId,
                 draft: raw,
                 httpOk: ok,
-                json: json
+                json: json,
+                phase: .callback
             )
-            if outcome.clearsTextField {
+            if outcome.clearsOnMain {
                 DispatchQueue.main.async(execute: {
-                    self.chatTextField.text = ""
-                    self.refreshChat(forze:true)
+                    self.chatTextField.text = outcome.keptDraft
+                    self.refreshChat(forze: outcome.refreshForze)
                 })
             }
-            // Reload trades for every POST callback, including when the
-            // draft stays. Do not dismiss. Do not refresh the thread from
-            // this reload. chatCloseDismiss still reloads and then dismisses.
-            let reload = ChatViewController.chatSendTradeReload(
-                apiBase: HulaConstants.apiURL,
-                tradeId: tradeId,
-                draft: raw,
-                httpOk: ok,
-                json: json
-            )
-            if reload.reloadsTrades {
+            if outcome.reloadsOutsideHop {
                 HLDataManager.sharedInstance.getTrades {(succ) in
                     // trades refreshed
                     print("Trades loaded from chat")
@@ -2504,6 +2614,77 @@ struct ChatRefreshReplacement {
     let filtersDates: Bool
     let clearsTextField: Bool
     let unwrapsJSON: Bool
+}
+
+enum ChatSendSchedulePhase {
+    case preflight
+    case callback
+}
+
+/// Send callback schedule. Preflight ignores the passed status and body.
+/// `returnsBeforePost` is true when the send does not post, including a
+/// length alert. `reloadsTrades` is false on preflight even when `posts`
+/// is true. On the callback, `hopsClearToMain` follows `clearsTextField`
+/// and `refreshForze` is that same hop. `readsRefreshesChat` stays false.
+/// On the callback, `reloadOutsideHop` follows `posts`. `hopsReloadToMain` stays false.
+/// `reloadRefreshesChat` and `dismissesChat` stay false. This step does
+/// not replace the polled array, filter dates, unwrap JSON, resign, or
+/// read a keyboard frame.
+struct ChatSendCallbackSchedule {
+    let phaseName: String
+    let isPreflight: Bool
+    let isCallback: Bool
+    let tradeId: String
+    let draft: String
+    let message: String?
+    let showsLengthAlert: Bool
+    let posts: Bool
+    let requestURL: String?
+    let postString: String?
+    let returnsBeforePost: Bool
+    let entersCallback: Bool
+    let forcesPreflightHTTPFailure: Bool
+    let forcesPreflightNilJSON: Bool
+    let ignoresPassedHTTPStatus: Bool
+    let ignoresPassedJSON: Bool
+    let readsPassedHTTPStatus: Bool
+    let readsPassedJSON: Bool
+    let clearsTextField: Bool
+    let readsClearsTextField: Bool
+    let readsRefreshesChat: Bool
+    let clearRefreshesChat: Bool
+    let hopsClearToMain: Bool
+    let clearsOnMain: Bool
+    let refreshesOnMain: Bool
+    let refreshForze: Bool
+    let keptDraft: String
+    let reloadOutsideHop: Bool
+    let hopsReloadToMain: Bool
+    let reloadsTrades: Bool
+    let reloadRefreshesChat: Bool
+    let foldsReloadIntoClear: Bool
+    let dismissesChat: Bool
+    let waitsForReload: Bool
+    let requiresReloadSuccess: Bool
+    let replacesChat: Bool
+    let filtersDates: Bool
+    let unwrapsJSON: Bool
+    let usesIdentifiersMatch: Bool
+    let trimsTradeId: Bool
+    let trimsBeforeLengthCount: Bool
+    let trimsComposer: Bool
+    let resignsComposer: Bool
+    let createsFreshTextField: Bool
+    let readsUserInfo: Bool
+    let storesHeight: Bool
+    let usesChatTextFieldOutlet: Bool
+    let schedulesTimer: Bool
+    let loadsAvatar: Bool
+    let changesChatScroll: Bool
+    let changesComposerFrame: Bool
+    let pageName: String?
+    let invokesEndEditing: Bool
+    let stacksClear: Bool
 }
 
 /// Send decision. `posts` requires a validated message and a real chat URL.

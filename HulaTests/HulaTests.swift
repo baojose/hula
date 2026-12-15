@@ -27614,6 +27614,670 @@ class HulaTests: XCTestCase {
         ))
     }
 
+    func testChatSendCallbackClearsOnMainAndReloadsOutside() {
+        let base = "https://api.example.test/v1/"
+        let productsReceivedTag = 90443
+        XCTAssertTrue(ProductIdentityPolicy.identifiersMatch(nil, ""))
+        XCTAssertFalse(TradeTurnPolicy.idsMatch(nil, ""))
+        XCTAssertNotEqual(
+            TradeTurnPolicy.idsMatch(nil, ""),
+            ProductIdentityPolicy.identifiersMatch(nil, "")
+        )
+        XCTAssertEqual(ChatViewController().keyboardHeight, CGFloat(150))
+
+        func parsed(_ raw: String) -> Any? {
+            guard let data = raw.data(using: String.Encoding.utf8) else {
+                return nil
+            }
+            let json = try? JSONSerialization.jsonObject(with: data, options: [])
+            return json as AnyObject?
+        }
+        func schedule(
+            _ tradeId: String,
+            _ draft: String?,
+            _ ok: Bool,
+            _ json: Any?,
+            _ phase: ChatSendSchedulePhase
+        ) -> ChatSendCallbackSchedule {
+            return ChatViewController.chatSendCallbackSchedule(
+                apiBase: base,
+                tradeId: tradeId,
+                draft: draft,
+                httpOk: ok,
+                json: json,
+                phase: phase
+            )
+        }
+        func assertCommon(_ action: ChatSendCallbackSchedule) {
+            XCTAssertFalse(action.hopsReloadToMain)
+            XCTAssertFalse(action.readsRefreshesChat)
+            XCTAssertFalse(action.reloadRefreshesChat)
+            XCTAssertFalse(action.foldsReloadIntoClear)
+            XCTAssertFalse(action.dismissesChat)
+            XCTAssertFalse(action.waitsForReload)
+            XCTAssertFalse(action.requiresReloadSuccess)
+            XCTAssertFalse(action.replacesChat)
+            XCTAssertFalse(action.filtersDates)
+            XCTAssertFalse(action.unwrapsJSON)
+            XCTAssertFalse(action.usesIdentifiersMatch)
+            XCTAssertFalse(action.trimsTradeId)
+            XCTAssertFalse(action.trimsBeforeLengthCount)
+            XCTAssertFalse(action.trimsComposer)
+            XCTAssertFalse(action.resignsComposer)
+            XCTAssertFalse(action.createsFreshTextField)
+            XCTAssertFalse(action.readsUserInfo)
+            XCTAssertFalse(action.storesHeight)
+            XCTAssertFalse(action.usesChatTextFieldOutlet)
+            XCTAssertFalse(action.schedulesTimer)
+            XCTAssertFalse(action.loadsAvatar)
+            XCTAssertFalse(action.changesChatScroll)
+            XCTAssertFalse(action.changesComposerFrame)
+            XCTAssertNil(action.pageName)
+            XCTAssertNotEqual(action.pageName, "" as String?)
+            XCTAssertNotEqual(action.pageName, "chat" as String?)
+            XCTAssertNotEqual(action.pageName, " hello " as String?)
+            XCTAssertFalse(action.invokesEndEditing)
+            XCTAssertFalse(action.stacksClear)
+            XCTAssertNotEqual(action.phaseName, "preflightpreflight")
+            XCTAssertNotEqual(action.phaseName, "callbackcallback")
+            XCTAssertEqual(action.hopsClearToMain, action.clearsOnMain)
+            XCTAssertEqual(action.clearsOnMain, action.clearsTextField)
+            XCTAssertEqual(action.refreshesOnMain, action.clearsOnMain)
+            XCTAssertEqual(action.refreshForze, action.clearsOnMain)
+            XCTAssertEqual(action.reloadOutsideHop, action.reloadsTrades)
+        }
+        func assertPreflightPosts(_ action: ChatSendCallbackSchedule, kept: String) {
+            assertCommon(action)
+            XCTAssertEqual(action.phaseName, "preflight")
+            XCTAssertTrue(action.isPreflight)
+            XCTAssertFalse(action.isCallback)
+            XCTAssertTrue(action.forcesPreflightHTTPFailure)
+            XCTAssertTrue(action.forcesPreflightNilJSON)
+            XCTAssertTrue(action.ignoresPassedHTTPStatus)
+            XCTAssertTrue(action.ignoresPassedJSON)
+            XCTAssertFalse(action.readsPassedHTTPStatus)
+            XCTAssertFalse(action.readsPassedJSON)
+            XCTAssertTrue(action.posts)
+            XCTAssertFalse(action.showsLengthAlert)
+            XCTAssertFalse(action.returnsBeforePost)
+            XCTAssertFalse(action.entersCallback)
+            XCTAssertFalse(action.clearsTextField)
+            XCTAssertFalse(action.readsClearsTextField)
+            XCTAssertFalse(action.clearRefreshesChat)
+            XCTAssertFalse(action.hopsClearToMain)
+            XCTAssertFalse(action.refreshForze)
+            XCTAssertFalse(action.reloadsTrades)
+            XCTAssertFalse(action.reloadOutsideHop)
+            XCTAssertEqual(action.keptDraft, kept)
+            XCTAssertNotEqual(action.keptDraft, "")
+        }
+        func assertClearsOnMain(_ action: ChatSendCallbackSchedule, draft: String) {
+            assertCommon(action)
+            XCTAssertEqual(action.phaseName, "callback")
+            XCTAssertFalse(action.isPreflight)
+            XCTAssertTrue(action.isCallback)
+            XCTAssertFalse(action.forcesPreflightHTTPFailure)
+            XCTAssertFalse(action.forcesPreflightNilJSON)
+            XCTAssertFalse(action.ignoresPassedHTTPStatus)
+            XCTAssertFalse(action.ignoresPassedJSON)
+            XCTAssertTrue(action.readsPassedHTTPStatus)
+            XCTAssertTrue(action.readsPassedJSON)
+            XCTAssertTrue(action.posts)
+            XCTAssertFalse(action.returnsBeforePost)
+            XCTAssertTrue(action.entersCallback)
+            XCTAssertTrue(action.readsClearsTextField)
+            XCTAssertTrue(action.clearsTextField)
+            XCTAssertTrue(action.clearRefreshesChat)
+            XCTAssertFalse(action.readsRefreshesChat)
+            XCTAssertNotEqual(action.readsRefreshesChat, action.clearRefreshesChat)
+            XCTAssertTrue(action.hopsClearToMain)
+            XCTAssertTrue(action.refreshForze)
+            XCTAssertEqual(action.keptDraft, "")
+            XCTAssertNotEqual(action.keptDraft, draft)
+            XCTAssertNotEqual(action.keptDraft, draft + draft)
+            XCTAssertTrue(action.reloadsTrades)
+            XCTAssertTrue(action.reloadOutsideHop)
+            XCTAssertFalse(action.hopsReloadToMain)
+            XCTAssertFalse(action.reloadRefreshesChat)
+            XCTAssertNotEqual(action.reloadRefreshesChat, action.refreshesOnMain)
+            XCTAssertFalse(action.dismissesChat)
+        }
+        func assertReloadsKeptDraft(_ action: ChatSendCallbackSchedule, kept: String) {
+            assertCommon(action)
+            XCTAssertEqual(action.phaseName, "callback")
+            XCTAssertTrue(action.isCallback)
+            XCTAssertTrue(action.posts)
+            XCTAssertFalse(action.returnsBeforePost)
+            XCTAssertTrue(action.entersCallback)
+            XCTAssertTrue(action.readsClearsTextField)
+            XCTAssertFalse(action.clearsTextField)
+            XCTAssertFalse(action.clearRefreshesChat)
+            XCTAssertFalse(action.hopsClearToMain)
+            XCTAssertFalse(action.refreshForze)
+            XCTAssertEqual(action.keptDraft, kept)
+            XCTAssertNotEqual(action.keptDraft, "")
+            XCTAssertTrue(action.reloadsTrades)
+            XCTAssertTrue(action.reloadOutsideHop)
+            XCTAssertFalse(action.hopsReloadToMain)
+            XCTAssertFalse(action.readsRefreshesChat)
+            XCTAssertFalse(action.dismissesChat)
+        }
+        func assertReturnsBeforePost(
+            _ action: ChatSendCallbackSchedule,
+            alert: Bool,
+            kept: String
+        ) {
+            assertCommon(action)
+            XCTAssertEqual(action.showsLengthAlert, alert)
+            XCTAssertFalse(action.posts)
+            XCTAssertTrue(action.returnsBeforePost)
+            XCTAssertFalse(action.entersCallback)
+            XCTAssertNil(action.postString)
+            XCTAssertFalse(action.clearsTextField)
+            XCTAssertFalse(action.readsClearsTextField)
+            XCTAssertFalse(action.clearRefreshesChat)
+            XCTAssertFalse(action.hopsClearToMain)
+            XCTAssertFalse(action.refreshForze)
+            XCTAssertFalse(action.reloadsTrades)
+            XCTAssertFalse(action.reloadOutsideHop)
+            XCTAssertEqual(action.keptDraft, kept)
+            XCTAssertFalse(action.dismissesChat)
+        }
+
+        let freshJSON = "[{\"message\":\"fresh\",\"date\":\"2026-12-15T10:02:00.000Z\"}]"
+        let fresh = parsed(freshJSON)
+        XCTAssertNotNil(fresh as? [NSDictionary])
+        XCTAssertNil(fresh as? NSDictionary)
+        let emptyObject = parsed("{}")
+        XCTAssertNotNil(emptyObject as? NSDictionary)
+        XCTAssertNil(emptyObject as? [NSDictionary])
+        let seedMessage: NSDictionary = [
+            "message": "keep-me",
+            "date": "2026-12-15T09:00:00.000Z"
+        ]
+        let seed = [seedMessage]
+
+        let real = schedule(" bike ", " hello ", false, nil, .preflight)
+        let poisoned = schedule(" bike ", " hello ", true, NSDictionary(), .preflight)
+        assertPreflightPosts(real, kept: " hello ")
+        assertPreflightPosts(poisoned, kept: " hello ")
+        XCTAssertEqual(real.tradeId, " bike ")
+        XCTAssertNotEqual(real.tradeId, "bike")
+        XCTAssertEqual(real.message, "hello" as String?)
+        XCTAssertNotEqual(real.message, " hello " as String?)
+        XCTAssertEqual(real.requestURL, (base + "trades/bike/chat") as String?)
+        XCTAssertFalse((real.requestURL ?? "").contains(" bike "))
+        XCTAssertFalse((real.requestURL ?? "").contains("%20"))
+        XCTAssertEqual(real.postString, "message=hello" as String?)
+        XCTAssertEqual(real.requestURL, poisoned.requestURL)
+        XCTAssertEqual(real.postString, poisoned.postString)
+        XCTAssertEqual(real.posts, poisoned.posts)
+        XCTAssertEqual(real.clearsTextField, poisoned.clearsTextField)
+        XCTAssertEqual(real.reloadsTrades, poisoned.reloadsTrades)
+        XCTAssertEqual(real.keptDraft, poisoned.keptDraft)
+        let forcedClear = ChatViewController.chatSendClear(
+            apiBase: base,
+            tradeId: " bike ",
+            draft: " hello ",
+            httpOk: false,
+            json: nil
+        )
+        XCTAssertEqual(real.posts, forcedClear.posts)
+        XCTAssertEqual(real.showsLengthAlert, forcedClear.showsLengthAlert)
+        XCTAssertEqual(real.requestURL, forcedClear.requestURL)
+        XCTAssertEqual(real.postString, forcedClear.postString)
+        XCTAssertFalse(forcedClear.clearsTextField)
+        XCTAssertFalse(real.reloadsTrades)
+        let wouldReload = ChatViewController.chatSendTradeReload(
+            apiBase: base,
+            tradeId: " bike ",
+            draft: " hello ",
+            httpOk: false,
+            json: nil
+        )
+        XCTAssertTrue(wouldReload.posts)
+        XCTAssertTrue(wouldReload.reloadsTrades)
+        XCTAssertFalse(wouldReload.refreshesChat)
+        XCTAssertFalse(wouldReload.dismissesChat)
+        XCTAssertNotEqual(real.reloadsTrades, wouldReload.reloadsTrades)
+        let wouldClear = ChatViewController.chatSendClear(
+            apiBase: base,
+            tradeId: " bike ",
+            draft: " hello ",
+            httpOk: true,
+            json: NSDictionary()
+        )
+        XCTAssertTrue(wouldClear.clearsTextField)
+        XCTAssertTrue(wouldClear.refreshesChat)
+        XCTAssertNotEqual(poisoned.clearsTextField, wouldClear.clearsTextField)
+        XCTAssertNotEqual(poisoned.reloadsTrades, wouldReload.reloadsTrades)
+
+        let cleared = schedule(" bike ", " hello ", true, NSDictionary(), .callback)
+        assertClearsOnMain(cleared, draft: " hello ")
+        XCTAssertEqual(cleared.tradeId, " bike ")
+        XCTAssertNotEqual(cleared.tradeId, "bike")
+        XCTAssertEqual(cleared.message, "hello" as String?)
+        XCTAssertEqual(cleared.requestURL, real.requestURL)
+        XCTAssertEqual(cleared.postString, real.postString)
+        XCTAssertNotEqual(cleared.clearsTextField, real.clearsTextField)
+        XCTAssertNotEqual(cleared.reloadsTrades, real.reloadsTrades)
+        XCTAssertNotEqual(cleared.hopsClearToMain, real.hopsClearToMain)
+        XCTAssertNotEqual(cleared.refreshForze, real.refreshForze)
+        XCTAssertEqual(cleared.keptDraft, "")
+        XCTAssertNotEqual(cleared.keptDraft, " hello ")
+        XCTAssertEqual(cleared.clearsTextField, wouldClear.clearsTextField)
+        XCTAssertEqual(cleared.clearRefreshesChat, wouldClear.refreshesChat)
+        XCTAssertFalse(cleared.readsRefreshesChat)
+        XCTAssertNotEqual(cleared.readsRefreshesChat, wouldClear.refreshesChat)
+        let clearedReload = ChatViewController.chatSendTradeReload(
+            apiBase: base,
+            tradeId: " bike ",
+            draft: " hello ",
+            httpOk: true,
+            json: NSDictionary()
+        )
+        XCTAssertEqual(cleared.reloadsTrades, clearedReload.reloadsTrades)
+        XCTAssertEqual(cleared.reloadRefreshesChat, clearedReload.refreshesChat)
+        XCTAssertFalse(clearedReload.refreshesChat)
+        XCTAssertFalse(clearedReload.dismissesChat)
+        XCTAssertTrue(cleared.refreshesOnMain)
+        XCTAssertNotEqual(cleared.refreshesOnMain, clearedReload.refreshesChat)
+        XCTAssertTrue(cleared.hopsClearToMain)
+        XCTAssertFalse(cleared.hopsReloadToMain)
+        let again = schedule(" bike ", " hello ", true, NSDictionary(), .callback)
+        XCTAssertEqual(again.keptDraft, "")
+        XCTAssertNotEqual(again.keptDraft, " hello  hello ")
+        XCTAssertEqual(again.phaseName, "callback")
+        XCTAssertFalse(again.stacksClear)
+
+        let failed = schedule(" bike ", " hello ", false, NSDictionary(), .callback)
+        assertReloadsKeptDraft(failed, kept: " hello ")
+        XCTAssertNotEqual(failed.keptDraft, "hello")
+        XCTAssertFalse(failed.clearsTextField)
+        XCTAssertTrue(failed.reloadsTrades)
+        let nilBody = schedule(" bike ", " hello ", true, nil, .callback)
+        assertReloadsKeptDraft(nilBody, kept: " hello ")
+
+        let mutable = NSMutableDictionary()
+        mutable.setValue("sent", forKey: "message")
+        let withNull = NSMutableDictionary()
+        withNull.setValue(NSNull(), forKey: "message")
+        let accepted: [Any?] = [
+            emptyObject,
+            NSDictionary(),
+            mutable,
+            withNull,
+            ["message": "sent"] as NSDictionary
+        ]
+        for body in accepted {
+            let preflight = schedule("P1", " hi ", true, body, .preflight)
+            assertPreflightPosts(preflight, kept: " hi ")
+            XCTAssertEqual(preflight.tradeId, "P1")
+            XCTAssertNotEqual(preflight.tradeId, "p1")
+            XCTAssertEqual(preflight.postString, "message=hi" as String?)
+            XCTAssertFalse(preflight.reloadsTrades)
+            XCTAssertFalse(preflight.clearsTextField)
+            let callback = schedule("P1", " hi ", true, body, .callback)
+            assertClearsOnMain(callback, draft: " hi ")
+            XCTAssertEqual(callback.requestURL, (base + "trades/P1/chat") as String?)
+            XCTAssertFalse(callback.replacesChat)
+            XCTAssertFalse(ChatViewController.chatRefreshReplacement(
+                apiBase: base,
+                tradeId: "P1",
+                seededChat: seed,
+                httpOk: true,
+                json: body
+            ).replacesChat)
+        }
+
+        let rejected: [Any?] = [
+            nil,
+            NSNull(),
+            parsed("null"),
+            fresh,
+            parsed("[]"),
+            parsed("[\"hi\"]"),
+            "216",
+            " 216 ",
+            "0",
+            " ",
+            "\n",
+            "hi",
+            parsed("\"hi\""),
+            NSNumber(value: 0),
+            parsed("0"),
+            true,
+            false,
+            parsed("true")
+        ]
+        for body in rejected {
+            let kept = schedule(" bike ", " hello ", true, body, .callback)
+            assertReloadsKeptDraft(kept, kept: " hello ")
+            XCTAssertEqual(kept.postString, "message=hello" as String?)
+            XCTAssertFalse(kept.replacesChat)
+            let failedBody = schedule(" bike ", " hello ", false, body, .callback)
+            assertReloadsKeptDraft(failedBody, kept: " hello ")
+            let early = schedule(" bike ", " hello ", true, body, .preflight)
+            assertPreflightPosts(early, kept: " hello ")
+            XCTAssertFalse(early.reloadsTrades)
+        }
+        let strings = NSMutableArray()
+        strings.add("hi")
+        assertReloadsKeptDraft(
+            schedule(" bike ", " hello ", true, strings, .callback),
+            kept: " hello "
+        )
+        let mixed = NSMutableArray()
+        mixed.add(seedMessage)
+        mixed.add("nope")
+        assertReloadsKeptDraft(
+            schedule(" bike ", "hello", true, mixed, .callback),
+            kept: "hello"
+        )
+        XCTAssertEqual(
+            schedule(" bike ", "hello", true, [] as [NSDictionary], .callback).keptDraft,
+            "hello"
+        )
+        let emptyArray = schedule(" bike ", " hello ", true, NSMutableArray(), .callback)
+        assertReloadsKeptDraft(emptyArray, kept: " hello ")
+        XCTAssertTrue(ChatViewController.chatRefreshReplacement(
+            apiBase: base,
+            tradeId: " bike ",
+            seededChat: seed,
+            httpOk: true,
+            json: NSMutableArray()
+        ).replacesChat)
+        XCTAssertFalse(emptyArray.replacesChat)
+        let pollWouldReplace = ChatViewController.chatRefreshReplacement(
+            apiBase: base,
+            tradeId: " bike ",
+            seededChat: seed,
+            httpOk: true,
+            json: fresh
+        )
+        XCTAssertTrue(pollWouldReplace.replacesChat)
+        XCTAssertFalse(pollWouldReplace.clearsTextField)
+        let sendKeeps = schedule(" bike ", " hello ", true, fresh, .callback)
+        assertReloadsKeptDraft(sendKeeps, kept: " hello ")
+        XCTAssertFalse(sendKeeps.replacesChat)
+        XCTAssertNotEqual(sendKeeps.replacesChat, pollWouldReplace.replacesChat)
+
+        let blanks = ["", " ", "   ", "\n", "\t"]
+        for stored in blanks {
+            let skipped = schedule(stored, " hello ", true, NSDictionary(), .preflight)
+            assertReturnsBeforePost(skipped, alert: false, kept: " hello ")
+            XCTAssertTrue(skipped.isPreflight)
+            XCTAssertTrue(skipped.ignoresPassedJSON)
+            XCTAssertEqual(skipped.tradeId, stored)
+            XCTAssertEqual(skipped.message, "hello" as String?)
+            XCTAssertNil(skipped.requestURL)
+            XCTAssertNil(ChatViewController.chatRequestURL(apiBase: base, tradeId: stored))
+            let callback = schedule(stored, " hello ", true, NSDictionary(), .callback)
+            assertReturnsBeforePost(callback, alert: false, kept: " hello ")
+            XCTAssertTrue(callback.isCallback)
+            XCTAssertTrue(callback.readsPassedHTTPStatus)
+            XCTAssertFalse(callback.reloadsTrades)
+            XCTAssertFalse(callback.entersCallback)
+        }
+        XCTAssertNotEqual(schedule(" ", "hello", true, emptyObject, .preflight).tradeId, "")
+        XCTAssertNotEqual(schedule("\n", "hello", true, emptyObject, .callback).tradeId, "\t")
+
+        let draftBlanks = ["", " ", "   ", "\n", "\t"]
+        for draft in draftBlanks {
+            let skipped = schedule(" bike ", draft, true, NSDictionary(), .callback)
+            assertReturnsBeforePost(skipped, alert: false, kept: draft)
+            XCTAssertNil(skipped.message)
+            XCTAssertEqual(skipped.requestURL, (base + "trades/bike/chat") as String?)
+            XCTAssertFalse(skipped.reloadsTrades)
+            let early = schedule(" bike ", draft, false, nil, .preflight)
+            assertReturnsBeforePost(early, alert: false, kept: draft)
+            XCTAssertFalse(early.reloadsTrades)
+        }
+        let missingDraft = schedule(" bike ", nil, true, NSDictionary(), .preflight)
+        assertReturnsBeforePost(missingDraft, alert: false, kept: "")
+        XCTAssertEqual(missingDraft.draft, "")
+        XCTAssertFalse(missingDraft.reloadsTrades)
+
+        let exact = String(repeating: Character("b"), count: ChatViewController.maxChatMessageLength)
+        let exactPreflight = schedule(" bike ", exact, true, NSDictionary(), .preflight)
+        assertPreflightPosts(exactPreflight, kept: exact)
+        XCTAssertEqual(exactPreflight.message, exact as String?)
+        XCTAssertFalse(exactPreflight.showsLengthAlert)
+        XCTAssertFalse(exactPreflight.reloadsTrades)
+        let exactCallback = schedule(" bike ", exact, true, NSDictionary(), .callback)
+        assertClearsOnMain(exactCallback, draft: exact)
+        XCTAssertEqual(exactCallback.postString, ChatViewController.chatPostString(message: exact) as String?)
+        let exactFail = schedule(" bike ", exact, false, NSDictionary(), .callback)
+        assertReloadsKeptDraft(exactFail, kept: exact)
+
+        let spaces = String(repeating: Character(" "), count: ChatViewController.maxChatMessageLength)
+        let spacesOnly = schedule(" bike ", spaces, true, NSDictionary(), .callback)
+        assertReturnsBeforePost(spacesOnly, alert: false, kept: spaces)
+        XCTAssertFalse(spacesOnly.showsLengthAlert)
+        XCTAssertNil(spacesOnly.message)
+        XCTAssertNil(ChatViewController.validatedChatMessage(spaces))
+        XCTAssertEqual(spacesOnly.requestURL, (base + "trades/bike/chat") as String?)
+        let spacesEarly = schedule(" bike ", spaces, true, NSDictionary(), .preflight)
+        assertReturnsBeforePost(spacesEarly, alert: false, kept: spaces)
+        XCTAssertFalse(spacesEarly.reloadsTrades)
+
+        let over = String(repeating: Character("a"), count: ChatViewController.maxChatMessageLength + 1)
+        let overPreflight = schedule(" bike ", over, true, NSDictionary(), .preflight)
+        assertReturnsBeforePost(overPreflight, alert: true, kept: over)
+        XCTAssertTrue(overPreflight.showsLengthAlert)
+        XCTAssertNil(overPreflight.message)
+        XCTAssertEqual(over.characters.count, ChatViewController.maxChatMessageLength + 1)
+        XCTAssertNil(ChatViewController.validatedChatMessage(over))
+        XCTAssertFalse(overPreflight.reloadsTrades)
+        XCTAssertFalse(overPreflight.hopsClearToMain)
+        let overCallback = schedule(" bike ", over, true, emptyObject, .callback)
+        assertReturnsBeforePost(overCallback, alert: true, kept: over)
+        XCTAssertNil(overCallback.message)
+        XCTAssertTrue(overCallback.readsPassedJSON)
+        XCTAssertFalse(overCallback.reloadsTrades)
+        XCTAssertFalse(overCallback.entersCallback)
+        XCTAssertNotEqual(overCallback.reloadsTrades, wouldReload.reloadsTrades)
+
+        let trimmedFit = " " + exact
+        XCTAssertEqual(trimmedFit.characters.count, ChatViewController.maxChatMessageLength + 1)
+        XCTAssertEqual(ChatViewController.validatedChatMessage(trimmedFit), exact)
+        let alertInstead = schedule(" bike ", trimmedFit, true, emptyObject, .preflight)
+        assertReturnsBeforePost(alertInstead, alert: true, kept: trimmedFit)
+        XCTAssertFalse(alertInstead.trimsBeforeLengthCount)
+        XCTAssertNil(alertInstead.message)
+        XCTAssertNotEqual(alertInstead.keptDraft, exact)
+        XCTAssertFalse(alertInstead.reloadsTrades)
+        let alertCallback = schedule(" bike ", trimmedFit, true, NSDictionary(), .callback)
+        assertReturnsBeforePost(alertCallback, alert: true, kept: trimmedFit)
+        XCTAssertFalse(alertCallback.reloadsTrades)
+        XCTAssertFalse(alertCallback.clearsTextField)
+
+        let encoded = schedule("a&b", " a&b=c+1 ", true, emptyObject, .preflight)
+        assertPreflightPosts(encoded, kept: " a&b=c+1 ")
+        XCTAssertEqual(encoded.tradeId, "a&b")
+        XCTAssertNotEqual(encoded.tradeId, "a%26b")
+        XCTAssertEqual(encoded.requestURL, (base + "trades/a%26b/chat") as String?)
+        XCTAssertEqual(encoded.message, "a&b=c+1" as String?)
+        XCTAssertEqual(encoded.postString, "message=a%26b%3Dc%2B1" as String?)
+        XCTAssertFalse((encoded.postString ?? "").contains("a&b"))
+        XCTAssertEqual((encoded.postString ?? "").components(separatedBy: "&").count, 1)
+        XCTAssertFalse(encoded.reloadsTrades)
+        let encodedCallback = schedule("a&b", " a&b=c+1 ", true, emptyObject, .callback)
+        assertClearsOnMain(encodedCallback, draft: " a&b=c+1 ")
+        XCTAssertEqual(encodedCallback.keptDraft, "")
+        XCTAssertNotEqual(encodedCallback.keptDraft, "a%26b%3Dc%2B1")
+        let encodedFail = schedule("a&b", " a&b=c+1 ", false, emptyObject, .callback)
+        assertReloadsKeptDraft(encodedFail, kept: " a&b=c+1 ")
+        XCTAssertNotEqual(encodedFail.keptDraft, "a&b=c+1")
+
+        XCTAssertEqual(CommonUtils.nonEmptyTrimmed(" hello "), "hello" as String?)
+        XCTAssertFalse(cleared.trimsComposer)
+        XCTAssertFalse(cleared.readsRefreshesChat)
+        XCTAssertNil(cleared.pageName)
+
+        let showInfo: [AnyHashable: Any] = [
+            UIKeyboardFrameEndUserInfoKey: NSValue(cgRect: CGRect(x: 12, y: 400, width: 375, height: 216))
+        ]
+        let show = ChatViewController.chatKeyboardWillShow(
+            userInfo: showInfo,
+            viewSize: CGSize(width: 320, height: 480)
+        )
+        XCTAssertTrue(show.storesHeight)
+        XCTAssertTrue(show.usesChatTextFieldOutlet)
+        XCTAssertEqual(show.duration, 0.3)
+        XCTAssertEqual(show.frame.origin.y, CGFloat(-216))
+        XCTAssertFalse(show.resignsComposer)
+        XCTAssertFalse(show.clearsComposer)
+        XCTAssertFalse(cleared.storesHeight)
+        XCTAssertFalse(cleared.usesChatTextFieldOutlet)
+        XCTAssertFalse(cleared.readsUserInfo)
+        let stringHeightInfo: [AnyHashable: Any] = [UIKeyboardFrameEndUserInfoKey: "216"]
+        let stringHeight = ChatViewController.chatKeyboardWillShow(
+            userInfo: stringHeightInfo,
+            viewSize: CGSize(width: 320, height: 480)
+        )
+        XCTAssertFalse(stringHeight.storesHeight)
+        XCTAssertEqual(stringHeight.duration, 0)
+        XCTAssertFalse(stringHeight.usesChatTextFieldOutlet)
+        let began = ChatViewController.chatTextFieldDidBeginEditing(
+            keyboardHeight: 216,
+            viewSize: CGSize(width: 320, height: 480)
+        )
+        XCTAssertTrue(began.usesPassedTextField)
+        XCTAssertFalse(began.usesChatTextFieldOutlet)
+        XCTAssertFalse(began.readsUserInfo)
+        XCTAssertFalse(began.storesHeight)
+        XCTAssertEqual(began.duration, 0.3)
+        XCTAssertFalse(began.resignsComposer)
+        let ended = ChatViewController.chatTextFieldDidEndEditing(
+            keyboardHeight: 216,
+            viewSize: CGSize(width: 320, height: 480)
+        )
+        XCTAssertFalse(ended.up)
+        XCTAssertEqual(ended.duration, 0.2)
+        XCTAssertEqual(ended.frame.origin.y, CGFloat(0))
+        XCTAssertFalse(ended.resignsComposer)
+        let tap = ChatViewController.chatEndEditing(
+            keyboardHeight: 216,
+            viewSize: CGSize(width: 320, height: 480)
+        )
+        XCTAssertTrue(tap.createsFreshTextField)
+        XCTAssertTrue(tap.resignsComposer)
+        XCTAssertFalse(cleared.createsFreshTextField)
+        XCTAssertFalse(cleared.resignsComposer)
+        XCTAssertNotEqual(cleared.resignsComposer, tap.resignsComposer)
+
+        let comment = NSMutableDictionary()
+        comment.setValue(" hello ", forKey: "message")
+        comment.setValue(" bike ", forKey: "user_id")
+        let own = ChatViewController.chatCellChrome(
+            comment: comment,
+            viewerId: " bike ",
+            userNick: "Ada",
+            youLabel: "You"
+        )
+        XCTAssertEqual(own.imageUserId, " bike ")
+        XCTAssertEqual(own.holderOriginX, CGFloat(121))
+        let ownAvatar = ChatViewController.chatCellAvatar(
+            appliesChrome: own.appliesChrome,
+            showsLeftImage: own.showsLeftImage,
+            showsRightImage: own.showsRightImage,
+            imageUserId: own.imageUserId
+        )
+        XCTAssertEqual(
+            ownAvatar.leftImageURL,
+            (HulaConstants.apiURL + "users/bike/image") as String?
+        )
+        XCTAssertFalse(cleared.loadsAvatar)
+        let shrink = ChatViewController.chatDataScroll(
+            previousSectionCount: 3,
+            previousHash: 1,
+            nextSectionCount: 1,
+            nextHash: 1,
+            forze: false,
+            savedOffset: CGPoint(x: 12, y: -4),
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        XCTAssertTrue(shrink.scrolls)
+        XCTAssertEqual(shrink.bottomY, CGFloat(300) as CGFloat?)
+        let fraction = ChatViewController.chatDataScroll(
+            previousSectionCount: 0,
+            previousHash: 0,
+            nextSectionCount: 1,
+            nextHash: 0,
+            forze: false,
+            savedOffset: CGPoint(x: 12, y: -4),
+            contentHeight: 100.5,
+            frameHeight: 40.25
+        )
+        XCTAssertEqual(fraction.bottomY, CGFloat(60.25) as CGFloat?)
+        XCTAssertFalse(fraction.roundsBottomY)
+        let negativeScroll = ChatViewController.chatDataScroll(
+            previousSectionCount: -1,
+            previousHash: 0,
+            nextSectionCount: 0,
+            nextHash: 0,
+            forze: false,
+            savedOffset: CGPoint(x: 12, y: -4),
+            contentHeight: -10,
+            frameHeight: 40
+        )
+        XCTAssertEqual(negativeScroll.bottomY, CGFloat(-50) as CGFloat?)
+        XCTAssertFalse(cleared.changesChatScroll)
+        let load = ChatViewController.chatComposerFrame(phase: .didLoad)
+        XCTAssertEqual(load.cornerRadius, CGFloat(15) as CGFloat?)
+        XCTAssertEqual(load.borderWidth, CGFloat(1.0) as CGFloat?)
+        XCTAssertEqual(load.borderAlpha, CGFloat(0.8) as CGFloat?)
+        XCTAssertEqual(NSStringFromSelector(load.tapSelector), "endEditing")
+        XCTAssertFalse(cleared.changesComposerFrame)
+        let timerLoad = ChatViewController.chatRefreshTimer(phase: .didLoad)
+        XCTAssertEqual(timerLoad.interval, 4 as TimeInterval?)
+        let timerAppear = ChatViewController.chatRefreshTimer(phase: .willAppear)
+        XCTAssertEqual(timerAppear.interval, 10 as TimeInterval?)
+        XCTAssertFalse(cleared.schedulesTimer)
+        let screen = ChatViewController.chatAppearAnalytics(phase: .willAppear)
+        XCTAssertEqual(screen.pageName, "chat" as String?)
+        XCTAssertNil(cleared.pageName)
+        XCTAssertNotEqual(cleared.pageName, screen.pageName)
+
+        let close = ChatViewController.chatCloseDismiss(
+            tradeId: " bike ",
+            draft: " hello ",
+            httpOk: true,
+            json: NSDictionary()
+        )
+        XCTAssertTrue(close.dismissesChat)
+        XCTAssertTrue(close.reloadsTrades)
+        XCTAssertEqual(close.tradeId, " bike ")
+        XCTAssertEqual(close.keptDraft, " hello ")
+        XCTAssertFalse(cleared.dismissesChat)
+        XCTAssertNotEqual(cleared.dismissesChat, close.dismissesChat)
+        XCTAssertNotEqual(real.reloadsTrades, close.reloadsTrades)
+
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.portrait))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.portraitUpsideDown))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.landscapeLeft))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.faceUp))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.unknown))
+        XCTAssertNil(HLSwappViewController.chatSegueBadgeHide(
+            resolvedTrade: nil,
+            storedPeerId: " bike "
+        ).hidesCurrentChatBadge)
+        XCTAssertFalse(TradeTurnPolicy.showsWaitingForReply(
+            turnUserId: "peer",
+            viewerId: "me",
+            waitingTurnEnabled: false
+        ))
+        XCTAssertFalse(TradeTurnPolicy.shouldBlockOffer(
+            turnUserId: "peer",
+            viewerId: "me",
+            buttonTag: 1,
+            productsReceivedTag: productsReceivedTag,
+            turnGateEnabled: false
+        ))
+    }
+
     private func nickJSON(_ raw: String) -> Any? {
         guard let data = raw.data(using: String.Encoding.utf8) else {
             return nil
