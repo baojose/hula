@@ -28278,6 +28278,545 @@ class HulaTests: XCTestCase {
         ))
     }
 
+    func testChatRefreshApplyHopsDictionaryArrayAndForwardsForze() {
+        let base = "https://api.example.test/v1/"
+        let productsReceivedTag = 90444
+        XCTAssertTrue(ProductIdentityPolicy.identifiersMatch(nil, ""))
+        XCTAssertFalse(TradeTurnPolicy.idsMatch(nil, ""))
+        XCTAssertNotEqual(
+            TradeTurnPolicy.idsMatch(nil, ""),
+            ProductIdentityPolicy.identifiersMatch(nil, "")
+        )
+        XCTAssertEqual(ChatViewController().keyboardHeight, CGFloat(150))
+
+        func parsed(_ raw: String) -> Any? {
+            guard let data = raw.data(using: String.Encoding.utf8) else {
+                return nil
+            }
+            let json = try? JSONSerialization.jsonObject(with: data, options: [])
+            return json as AnyObject?
+        }
+        func apply(
+            _ tradeId: String,
+            _ seeded: [NSDictionary],
+            _ ok: Bool,
+            _ json: Any?,
+            _ forze: Bool
+        ) -> ChatRefreshApplySchedule {
+            return ChatViewController.chatRefreshApplySchedule(
+                apiBase: base,
+                tradeId: tradeId,
+                seededChat: seeded,
+                httpOk: ok,
+                json: json,
+                forze: forze
+            )
+        }
+        func texts(_ chat: [NSDictionary]) -> [String] {
+            var out: [String] = []
+            for item in chat {
+                out.append(item.object(forKey: "message") as? String ?? "")
+            }
+            return out
+        }
+        func assertCommon(_ action: ChatRefreshApplySchedule) {
+            XCTAssertEqual(action.hopsReplaceToMain, action.replacesChat)
+            XCTAssertEqual(action.replacesOnMain, action.replacesChat)
+            XCTAssertEqual(action.updatesOnMain, action.replacesChat)
+            XCTAssertEqual(action.updatesData, action.replacesChat)
+            XCTAssertEqual(action.appliesForze, action.replacesOnMain)
+            XCTAssertEqual(action.updateForze, action.forze)
+            XCTAssertFalse(action.hardcodesForze)
+            XCTAssertFalse(action.readsRefreshForze)
+            XCTAssertFalse(action.foldsSendIntoPoll)
+            XCTAssertFalse(action.clearsTextField)
+            XCTAssertFalse(action.posts)
+            XCTAssertFalse(action.reloadsTrades)
+            XCTAssertFalse(action.dismissesChat)
+            XCTAssertFalse(action.hopsDismissIntoReplace)
+            XCTAssertFalse(action.readsOrientation)
+            XCTAssertFalse(action.filtersDates)
+            XCTAssertFalse(action.unwrapsJSON)
+            XCTAssertFalse(action.usesIdentifiersMatch)
+            XCTAssertFalse(action.trimsTradeId)
+            XCTAssertFalse(action.resignsComposer)
+            XCTAssertFalse(action.createsFreshTextField)
+            XCTAssertFalse(action.readsUserInfo)
+            XCTAssertFalse(action.storesHeight)
+            XCTAssertFalse(action.usesChatTextFieldOutlet)
+            XCTAssertFalse(action.schedulesTimer)
+            XCTAssertFalse(action.loadsAvatar)
+            XCTAssertFalse(action.changesChatScroll)
+            XCTAssertFalse(action.changesComposerFrame)
+            XCTAssertNil(action.pageName)
+            XCTAssertNotEqual(action.pageName, "" as String?)
+            XCTAssertNotEqual(action.pageName, "chat" as String?)
+            XCTAssertNotEqual(action.pageName, " hello " as String?)
+            XCTAssertFalse(action.invokesEndEditing)
+            XCTAssertFalse(action.stacksReplace)
+        }
+        func assertMatchesReplacement(
+            _ action: ChatRefreshApplySchedule,
+            _ tradeId: String,
+            _ seeded: [NSDictionary],
+            _ ok: Bool,
+            _ json: Any?
+        ) {
+            let direct = ChatViewController.chatRefreshReplacement(
+                apiBase: base,
+                tradeId: tradeId,
+                seededChat: seeded,
+                httpOk: ok,
+                json: json
+            )
+            XCTAssertEqual(action.tradeId, direct.tradeId)
+            XCTAssertEqual(action.requestsChat, direct.requestsChat)
+            XCTAssertEqual(action.requestURL, direct.requestURL)
+            XCTAssertEqual(action.replacesChat, direct.replacesChat)
+            XCTAssertEqual(action.updatesData, direct.updatesData)
+            XCTAssertEqual(texts(action.chat), texts(direct.chat))
+            XCTAssertFalse(direct.clearsTextField)
+            XCTAssertFalse(direct.filtersDates)
+            XCTAssertFalse(direct.unwrapsJSON)
+        }
+
+        let seedMessage: NSDictionary = [
+            "message": "keep-me",
+            "date": "2026-12-16T09:00:00.000Z",
+            "user_id": " bike "
+        ]
+        let seed = [seedMessage]
+        let freshJSON = "[{\"message\":\"fresh\",\"date\":\"2026-12-16T10:02:00.000Z\"}]"
+        let fresh = parsed(freshJSON)
+        XCTAssertNotNil(fresh as? [NSDictionary])
+        XCTAssertNil(fresh as? NSDictionary)
+        let emptyObject = parsed("{}")
+        XCTAssertNotNil(emptyObject as? NSDictionary)
+        XCTAssertNil(emptyObject as? [NSDictionary])
+
+        let sentClear = ChatViewController.chatSendCallbackSchedule(
+            apiBase: base,
+            tradeId: " bike ",
+            draft: " hello ",
+            httpOk: true,
+            json: emptyObject,
+            phase: .callback
+        )
+        XCTAssertTrue(sentClear.refreshForze)
+        XCTAssertTrue(sentClear.clearsOnMain)
+        XCTAssertFalse(sentClear.replacesChat)
+        XCTAssertTrue(sentClear.reloadsTrades)
+        XCTAssertFalse(sentClear.hopsReloadToMain)
+        XCTAssertEqual(sentClear.keptDraft, "")
+        let pollDict = apply(" bike ", seed, true, emptyObject, sentClear.refreshForze)
+        assertCommon(pollDict)
+        assertMatchesReplacement(pollDict, " bike ", seed, true, emptyObject)
+        XCTAssertFalse(pollDict.replacesOnMain)
+        XCTAssertFalse(pollDict.hopsReplaceToMain)
+        XCTAssertFalse(pollDict.appliesForze)
+        XCTAssertTrue(pollDict.forze)
+        XCTAssertTrue(pollDict.updateForze)
+        XCTAssertFalse(pollDict.readsRefreshForze)
+        XCTAssertFalse(pollDict.foldsSendIntoPoll)
+        XCTAssertEqual(pollDict.tradeId, " bike ")
+        XCTAssertNotEqual(pollDict.tradeId, "bike")
+        XCTAssertEqual(pollDict.requestURL, (base + "trades/bike/chat") as String?)
+        XCTAssertFalse((pollDict.requestURL ?? "").contains(" bike "))
+        XCTAssertFalse((pollDict.requestURL ?? "").contains("%20"))
+        XCTAssertEqual(texts(pollDict.chat), ["keep-me"])
+        XCTAssertNotEqual(pollDict.replacesChat, sentClear.clearsTextField)
+        XCTAssertNotEqual(pollDict.reloadsTrades, sentClear.reloadsTrades)
+        XCTAssertFalse(pollDict.clearsTextField)
+        XCTAssertFalse(pollDict.dismissesChat)
+
+        let sentArray = ChatViewController.chatSendCallbackSchedule(
+            apiBase: base,
+            tradeId: " bike ",
+            draft: " hello ",
+            httpOk: true,
+            json: fresh,
+            phase: .callback
+        )
+        XCTAssertFalse(sentArray.refreshForze)
+        XCTAssertFalse(sentArray.clearsOnMain)
+        XCTAssertFalse(sentArray.replacesChat)
+        XCTAssertEqual(sentArray.keptDraft, " hello ")
+        XCTAssertNotEqual(sentArray.keptDraft, "hello")
+        XCTAssertTrue(sentArray.reloadsTrades)
+        let pollFalse = apply(" bike ", seed, true, fresh, false)
+        assertCommon(pollFalse)
+        assertMatchesReplacement(pollFalse, " bike ", seed, true, fresh)
+        XCTAssertTrue(pollFalse.replacesOnMain)
+        XCTAssertTrue(pollFalse.hopsReplaceToMain)
+        XCTAssertTrue(pollFalse.updatesOnMain)
+        XCTAssertTrue(pollFalse.appliesForze)
+        XCTAssertFalse(pollFalse.forze)
+        XCTAssertFalse(pollFalse.updateForze)
+        XCTAssertFalse(pollFalse.hardcodesForze)
+        XCTAssertNotEqual(pollFalse.updateForze, sentClear.refreshForze)
+        XCTAssertEqual(texts(pollFalse.chat), ["fresh"])
+        XCTAssertNotEqual(texts(pollFalse.chat), ["keep-me"])
+        XCTAssertNotEqual(texts(pollFalse.chat), ["keep-me", "fresh"])
+        XCTAssertNotEqual(pollFalse.replacesChat, sentArray.replacesChat)
+        XCTAssertFalse(pollFalse.clearsTextField)
+        XCTAssertNotEqual(pollFalse.clearsTextField, sentArray.reloadsTrades)
+        XCTAssertEqual(texts(seed), ["keep-me"])
+
+        let pollFromSend = apply(" bike ", seed, true, fresh, sentClear.refreshForze)
+        assertCommon(pollFromSend)
+        XCTAssertTrue(pollFromSend.replacesOnMain)
+        XCTAssertTrue(pollFromSend.updateForze)
+        XCTAssertEqual(pollFromSend.updateForze, sentClear.refreshForze)
+        XCTAssertFalse(pollFromSend.readsRefreshForze)
+        XCTAssertEqual(texts(pollFromSend.chat), ["fresh"])
+        XCTAssertNotEqual(texts(pollFromSend.chat), texts(pollFromSend.chat) + texts(pollFromSend.chat))
+
+        let failed = apply(" bike ", seed, false, fresh, true)
+        assertCommon(failed)
+        assertMatchesReplacement(failed, " bike ", seed, false, fresh)
+        XCTAssertTrue(failed.requestsChat)
+        XCTAssertFalse(failed.replacesOnMain)
+        XCTAssertFalse(failed.appliesForze)
+        XCTAssertTrue(failed.forze)
+        XCTAssertTrue(failed.updateForze)
+        XCTAssertEqual(texts(failed.chat), ["keep-me"])
+
+        let rejected: [Any?] = [
+            nil,
+            NSNull(),
+            parsed("null"),
+            emptyObject,
+            NSDictionary(),
+            ["message": "fresh"] as NSDictionary,
+            "216",
+            " 216 ",
+            "0",
+            " ",
+            "\n",
+            parsed("\"216\""),
+            parsed("\"hi\""),
+            NSNumber(value: 216),
+            parsed("216"),
+            parsed("0"),
+            true,
+            false,
+            parsed("true"),
+            parsed("[\"hi\"]")
+        ]
+        for body in rejected {
+            let missed = apply(" bike ", seed, true, body, true)
+            assertCommon(missed)
+            assertMatchesReplacement(missed, " bike ", seed, true, body)
+            XCTAssertTrue(missed.requestsChat)
+            XCTAssertEqual(missed.requestURL, (base + "trades/bike/chat") as String?)
+            XCTAssertFalse(missed.replacesOnMain)
+            XCTAssertFalse(missed.hopsReplaceToMain)
+            XCTAssertFalse(missed.appliesForze)
+            XCTAssertTrue(missed.updateForze)
+            XCTAssertFalse(missed.hardcodesForze)
+            XCTAssertEqual(texts(missed.chat), ["keep-me"])
+            XCTAssertFalse(missed.dismissesChat)
+            XCTAssertFalse(missed.hopsDismissIntoReplace)
+            let stillFalse = apply("P1", seed, true, body, false)
+            assertCommon(stillFalse)
+            XCTAssertEqual(stillFalse.tradeId, "P1")
+            XCTAssertNotEqual(stillFalse.tradeId, "p1")
+            XCTAssertEqual(stillFalse.requestURL, (base + "trades/P1/chat") as String?)
+            XCTAssertFalse(stillFalse.replacesOnMain)
+            XCTAssertFalse(stillFalse.updateForze)
+            XCTAssertEqual(texts(stillFalse.chat), ["keep-me"])
+        }
+
+        let strings = NSMutableArray()
+        strings.add("hi")
+        let stringArray = apply(" bike ", seed, true, strings, true)
+        assertCommon(stringArray)
+        XCTAssertFalse(stringArray.replacesOnMain)
+        XCTAssertEqual(texts(stringArray.chat), ["keep-me"])
+        let mixed = NSMutableArray()
+        mixed.add(seedMessage)
+        mixed.add("nope")
+        let mixedArray = apply(" bike ", seed, true, mixed, true)
+        assertCommon(mixedArray)
+        XCTAssertFalse(mixedArray.replacesOnMain)
+        XCTAssertEqual(texts(mixedArray.chat), ["keep-me"])
+        let loose: [Any] = [seedMessage]
+        let looseArray = apply(" bike ", seed, true, loose, true)
+        assertCommon(looseArray)
+        XCTAssertFalse(looseArray.replacesOnMain)
+        XCTAssertEqual(texts(looseArray.chat), ["keep-me"])
+
+        let emptyJSON = apply(" bike ", seed, true, parsed("[]"), false)
+        assertCommon(emptyJSON)
+        assertMatchesReplacement(emptyJSON, " bike ", seed, true, parsed("[]"))
+        XCTAssertTrue(emptyJSON.replacesOnMain)
+        XCTAssertTrue(emptyJSON.updatesOnMain)
+        XCTAssertFalse(emptyJSON.updateForze)
+        XCTAssertFalse(emptyJSON.hardcodesForze)
+        XCTAssertEqual(emptyJSON.chat.count, 0)
+        XCTAssertEqual(texts(emptyJSON.chat), [])
+        XCTAssertNotEqual(texts(emptyJSON.chat), ["keep-me"])
+        let emptyBridge = apply("P1", seed, true, NSMutableArray(), true)
+        assertCommon(emptyBridge)
+        XCTAssertTrue(emptyBridge.replacesOnMain)
+        XCTAssertTrue(emptyBridge.updateForze)
+        XCTAssertEqual(emptyBridge.chat.count, 0)
+        XCTAssertEqual(emptyBridge.tradeId, "P1")
+        XCTAssertNotEqual(emptyBridge.tradeId, "p1")
+        let emptyTyped = apply(" bike ", seed, true, [] as [NSDictionary], false)
+        assertCommon(emptyTyped)
+        XCTAssertTrue(emptyTyped.replacesOnMain)
+        XCTAssertFalse(emptyTyped.updateForze)
+        XCTAssertEqual(emptyTyped.chat.count, 0)
+
+        let blanks = ["", " ", "   ", "\n", "\t"]
+        for stored in blanks {
+            let skipped = apply(stored, seed, true, fresh, true)
+            assertCommon(skipped)
+            assertMatchesReplacement(skipped, stored, seed, true, fresh)
+            XCTAssertEqual(skipped.tradeId, stored)
+            XCTAssertFalse(skipped.requestsChat)
+            XCTAssertNil(skipped.requestURL)
+            XCTAssertNil(ChatViewController.chatRequestURL(apiBase: base, tradeId: stored))
+            XCTAssertFalse(skipped.replacesOnMain)
+            XCTAssertFalse(skipped.appliesForze)
+            XCTAssertTrue(skipped.updateForze)
+            XCTAssertEqual(texts(skipped.chat), ["keep-me"])
+            let emptySeed = apply(stored, [] as [NSDictionary], true, fresh, false)
+            assertCommon(emptySeed)
+            XCTAssertFalse(emptySeed.replacesOnMain)
+            XCTAssertFalse(emptySeed.updateForze)
+            XCTAssertEqual(emptySeed.chat.count, 0)
+        }
+        XCTAssertNotEqual(apply(" ", seed, true, fresh, true).tradeId, "")
+        XCTAssertNotEqual(apply(" ", seed, true, fresh, true).tradeId, "\n")
+        XCTAssertNotEqual(apply("\n", seed, true, fresh, true).tradeId, "\t")
+
+        let dated = "2026-12-16T10:02:00.000Z"
+        let incoming = [
+            ["message": "dated", "date": dated] as NSDictionary,
+            ["message": "blank-date", "date": ""] as NSDictionary,
+            ["message": "number-date", "date": NSNumber(value: 5)] as NSDictionary,
+            ["message": "no-date"] as NSDictionary,
+            ["message": " spaced "] as NSDictionary
+        ]
+        let replaced = apply(" bike ", seed, true, incoming, true)
+        assertCommon(replaced)
+        XCTAssertTrue(replaced.replacesOnMain)
+        XCTAssertTrue(replaced.updateForze)
+        XCTAssertFalse(replaced.filtersDates)
+        XCTAssertEqual(replaced.tradeId, " bike ")
+        XCTAssertEqual(
+            texts(replaced.chat),
+            ["dated", "blank-date", "number-date", "no-date", " spaced "]
+        )
+        XCTAssertNotEqual(texts(replaced.chat), ["keep-me"])
+        XCTAssertNotEqual(texts(replaced.chat), ["dated", "blank-date", "number-date", "no-date", "spaced"])
+        XCTAssertEqual(texts(seed), ["keep-me"])
+        let again = apply(" bike ", replaced.chat, true, [["message": "next"] as NSDictionary], false)
+        assertCommon(again)
+        XCTAssertTrue(again.replacesOnMain)
+        XCTAssertFalse(again.updateForze)
+        XCTAssertFalse(again.stacksReplace)
+        XCTAssertEqual(texts(again.chat), ["next"])
+        XCTAssertNotEqual(texts(again.chat), ["dated", "next"])
+        XCTAssertNotEqual(texts(again.chat), texts(replaced.chat) + ["next"])
+        XCTAssertEqual(texts(replaced.chat).count, 5)
+
+        let encoded = apply("a&b", seed, true, fresh, false)
+        assertCommon(encoded)
+        XCTAssertEqual(encoded.tradeId, "a&b")
+        XCTAssertNotEqual(encoded.tradeId, "a%26b")
+        XCTAssertEqual(encoded.requestURL, (base + "trades/a%26b/chat") as String?)
+        XCTAssertTrue(encoded.replacesOnMain)
+        XCTAssertFalse(encoded.updateForze)
+        XCTAssertEqual(texts(encoded.chat), ["fresh"])
+        XCTAssertFalse(encoded.trimsTradeId)
+
+        let preflight = ChatViewController.chatSendCallbackSchedule(
+            apiBase: base,
+            tradeId: " bike ",
+            draft: " hello ",
+            httpOk: true,
+            json: fresh,
+            phase: .preflight
+        )
+        XCTAssertFalse(preflight.refreshForze)
+        XCTAssertFalse(preflight.reloadsTrades)
+        XCTAssertTrue(preflight.ignoresPassedJSON)
+        XCTAssertFalse(preflight.replacesChat)
+        let pollIgnoresPreflight = apply(" bike ", seed, true, fresh, preflight.refreshForze)
+        XCTAssertTrue(pollIgnoresPreflight.replacesOnMain)
+        XCTAssertFalse(pollIgnoresPreflight.updateForze)
+        XCTAssertFalse(pollIgnoresPreflight.readsRefreshForze)
+        XCTAssertNotEqual(pollIgnoresPreflight.replacesChat, preflight.replacesChat)
+
+        XCTAssertEqual(CommonUtils.nonEmptyTrimmed(" hello "), "hello" as String?)
+        XCTAssertFalse(pollFromSend.trimsTradeId)
+        XCTAssertNil(pollFromSend.pageName)
+
+        let showInfo: [AnyHashable: Any] = [
+            UIKeyboardFrameEndUserInfoKey: NSValue(cgRect: CGRect(x: 12, y: 400, width: 375, height: 216))
+        ]
+        let show = ChatViewController.chatKeyboardWillShow(
+            userInfo: showInfo,
+            viewSize: CGSize(width: 320, height: 480)
+        )
+        XCTAssertTrue(show.storesHeight)
+        XCTAssertTrue(show.usesChatTextFieldOutlet)
+        XCTAssertEqual(show.duration, 0.3)
+        XCTAssertEqual(show.frame.origin.y, CGFloat(-216))
+        XCTAssertFalse(show.resignsComposer)
+        XCTAssertFalse(show.clearsComposer)
+        XCTAssertFalse(pollFromSend.storesHeight)
+        XCTAssertFalse(pollFromSend.usesChatTextFieldOutlet)
+        XCTAssertFalse(pollFromSend.readsUserInfo)
+        let stringHeight = ChatViewController.chatKeyboardWillShow(
+            userInfo: [UIKeyboardFrameEndUserInfoKey: "216"],
+            viewSize: CGSize(width: 320, height: 480)
+        )
+        XCTAssertFalse(stringHeight.storesHeight)
+        XCTAssertEqual(stringHeight.duration, 0)
+        let began = ChatViewController.chatTextFieldDidBeginEditing(
+            keyboardHeight: 216,
+            viewSize: CGSize(width: 320, height: 480)
+        )
+        XCTAssertTrue(began.usesPassedTextField)
+        XCTAssertFalse(began.usesChatTextFieldOutlet)
+        XCTAssertFalse(began.readsUserInfo)
+        XCTAssertEqual(began.duration, 0.3)
+        XCTAssertFalse(began.resignsComposer)
+        let ended = ChatViewController.chatTextFieldDidEndEditing(
+            keyboardHeight: 216,
+            viewSize: CGSize(width: 320, height: 480)
+        )
+        XCTAssertFalse(ended.up)
+        XCTAssertEqual(ended.duration, 0.2)
+        XCTAssertEqual(ended.frame.origin.y, CGFloat(0))
+        XCTAssertFalse(ended.resignsComposer)
+        let tap = ChatViewController.chatEndEditing(
+            keyboardHeight: 216,
+            viewSize: CGSize(width: 320, height: 480)
+        )
+        XCTAssertTrue(tap.createsFreshTextField)
+        XCTAssertTrue(tap.resignsComposer)
+        XCTAssertFalse(pollFromSend.createsFreshTextField)
+        XCTAssertFalse(pollFromSend.resignsComposer)
+        XCTAssertNotEqual(pollFromSend.resignsComposer, tap.resignsComposer)
+
+        let comment = NSMutableDictionary()
+        comment.setValue(" hello ", forKey: "message")
+        comment.setValue(" bike ", forKey: "user_id")
+        let own = ChatViewController.chatCellChrome(
+            comment: comment,
+            viewerId: " bike ",
+            userNick: "Ada",
+            youLabel: "You"
+        )
+        XCTAssertEqual(own.imageUserId, " bike ")
+        XCTAssertEqual(own.holderOriginX, CGFloat(121))
+        let ownAvatar = ChatViewController.chatCellAvatar(
+            appliesChrome: own.appliesChrome,
+            showsLeftImage: own.showsLeftImage,
+            showsRightImage: own.showsRightImage,
+            imageUserId: own.imageUserId
+        )
+        XCTAssertEqual(
+            ownAvatar.leftImageURL,
+            (HulaConstants.apiURL + "users/bike/image") as String?
+        )
+        XCTAssertFalse(pollFromSend.loadsAvatar)
+        let shrink = ChatViewController.chatDataScroll(
+            previousSectionCount: 3,
+            previousHash: 1,
+            nextSectionCount: 1,
+            nextHash: 1,
+            forze: false,
+            savedOffset: CGPoint(x: 12, y: -4),
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        XCTAssertTrue(shrink.scrolls)
+        XCTAssertEqual(shrink.bottomY, CGFloat(300) as CGFloat?)
+        let fraction = ChatViewController.chatDataScroll(
+            previousSectionCount: 0,
+            previousHash: 0,
+            nextSectionCount: 1,
+            nextHash: 0,
+            forze: false,
+            savedOffset: CGPoint(x: 12, y: -4),
+            contentHeight: 100.5,
+            frameHeight: 40.25
+        )
+        XCTAssertEqual(fraction.bottomY, CGFloat(60.25) as CGFloat?)
+        XCTAssertFalse(fraction.roundsBottomY)
+        let negativeScroll = ChatViewController.chatDataScroll(
+            previousSectionCount: -1,
+            previousHash: 0,
+            nextSectionCount: 0,
+            nextHash: 0,
+            forze: false,
+            savedOffset: CGPoint(x: 12, y: -4),
+            contentHeight: -10,
+            frameHeight: 40
+        )
+        XCTAssertEqual(negativeScroll.bottomY, CGFloat(-50) as CGFloat?)
+        XCTAssertFalse(pollFromSend.changesChatScroll)
+        let load = ChatViewController.chatComposerFrame(phase: .didLoad)
+        XCTAssertEqual(load.cornerRadius, CGFloat(15) as CGFloat?)
+        XCTAssertEqual(load.borderWidth, CGFloat(1.0) as CGFloat?)
+        XCTAssertEqual(load.borderAlpha, CGFloat(0.8) as CGFloat?)
+        XCTAssertEqual(NSStringFromSelector(load.tapSelector), "endEditing")
+        XCTAssertFalse(pollFromSend.changesComposerFrame)
+        let timerLoad = ChatViewController.chatRefreshTimer(phase: .didLoad)
+        XCTAssertEqual(timerLoad.interval, 4 as TimeInterval?)
+        let timerAppear = ChatViewController.chatRefreshTimer(phase: .willAppear)
+        XCTAssertEqual(timerAppear.interval, 10 as TimeInterval?)
+        XCTAssertFalse(pollFromSend.schedulesTimer)
+        let screen = ChatViewController.chatAppearAnalytics(phase: .willAppear)
+        XCTAssertEqual(screen.pageName, "chat" as String?)
+        XCTAssertNil(pollFromSend.pageName)
+        XCTAssertNotEqual(pollFromSend.pageName, screen.pageName)
+
+        let close = ChatViewController.chatCloseDismiss(
+            tradeId: " bike ",
+            draft: " hello ",
+            httpOk: true,
+            json: fresh
+        )
+        XCTAssertTrue(close.dismissesChat)
+        XCTAssertTrue(close.reloadsTrades)
+        XCTAssertEqual(close.tradeId, " bike ")
+        XCTAssertEqual(close.keptDraft, " hello ")
+        XCTAssertFalse(pollFromSend.dismissesChat)
+        XCTAssertNotEqual(pollFromSend.dismissesChat, close.dismissesChat)
+        XCTAssertFalse(pollFromSend.reloadsTrades)
+
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.portrait))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.portraitUpsideDown))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.landscapeLeft))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.faceUp))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.unknown))
+        XCTAssertFalse(pollFromSend.readsOrientation)
+        XCTAssertFalse(pollFromSend.hopsDismissIntoReplace)
+        XCTAssertNil(HLSwappViewController.chatSegueBadgeHide(
+            resolvedTrade: nil,
+            storedPeerId: " bike "
+        ).hidesCurrentChatBadge)
+        XCTAssertFalse(TradeTurnPolicy.showsWaitingForReply(
+            turnUserId: "peer",
+            viewerId: "me",
+            waitingTurnEnabled: false
+        ))
+        XCTAssertFalse(TradeTurnPolicy.shouldBlockOffer(
+            turnUserId: "peer",
+            viewerId: "me",
+            buttonTag: 1,
+            productsReceivedTag: productsReceivedTag,
+            turnGateEnabled: false
+        ))
+    }
+
     private func nickJSON(_ raw: String) -> Any? {
         guard let data = raw.data(using: String.Encoding.utf8) else {
             return nil

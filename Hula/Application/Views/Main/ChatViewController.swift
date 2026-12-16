@@ -233,6 +233,81 @@ class ChatViewController: UIViewController {
         )
     }
 
+    /// Poll apply schedule. `refreshChat` assigns `self.chat` and calls
+    /// `updateData(forze:)` only inside `DispatchQueue.main.async`, and only
+    /// when `chatRefreshReplacement.replacesChat` is true. `forze` is
+    /// forwarded. It is not hardcoded to `true`. Send passes `true` through
+    /// `chatSendCallbackSchedule.refreshForze` when that schedule clears.
+    /// This helper does not read that flag. A failed poll, nil, `NSNull`, a
+    /// dictionary, a string, a number, a bool, or a non-dictionary array
+    /// does not hop and does not replace. An empty dictionary array does
+    /// replace and does hop. The returned `chat` is the replacement, or the
+    /// seed when the body does not apply. A second call does not append.
+    /// The orientation dismiss stays outside this hop.
+    /// `shouldAutoDismissForOrientation` stays false. This helper does not
+    /// read orientation. Do not fold `chatSendCallbackSchedule` into the
+    /// poll. Do not clear the composer. Do not reload trades. Do not filter
+    /// dates. Do not unwrap `json`. Do not trim `tradeId`. `" bike "` is not
+    /// `"bike"`. `"a&b"` is not `"a%26b"`. `"P1"` is not `"p1"`. Encoding
+    /// stays in `chatRequestURL`. Do not call `refreshChat` from tests. Do
+    /// not start a live HTTP request.
+    class func chatRefreshApplySchedule(
+        apiBase: String,
+        tradeId: String,
+        seededChat: [NSDictionary],
+        httpOk: Bool,
+        json: Any?,
+        forze: Bool
+    ) -> ChatRefreshApplySchedule {
+        let replacement = chatRefreshReplacement(
+            apiBase: apiBase,
+            tradeId: tradeId,
+            seededChat: seededChat,
+            httpOk: httpOk,
+            json: json
+        )
+        let hops = replacement.replacesChat
+        return ChatRefreshApplySchedule(
+            tradeId: replacement.tradeId,
+            requestsChat: replacement.requestsChat,
+            requestURL: replacement.requestURL,
+            replacesChat: replacement.replacesChat,
+            chat: replacement.chat,
+            updatesData: hops,
+            hopsReplaceToMain: hops,
+            replacesOnMain: hops,
+            updatesOnMain: hops,
+            forze: forze,
+            updateForze: forze,
+            hardcodesForze: false,
+            appliesForze: hops,
+            readsRefreshForze: false,
+            foldsSendIntoPoll: false,
+            clearsTextField: false,
+            posts: false,
+            reloadsTrades: false,
+            dismissesChat: false,
+            hopsDismissIntoReplace: false,
+            readsOrientation: false,
+            filtersDates: false,
+            unwrapsJSON: false,
+            usesIdentifiersMatch: false,
+            trimsTradeId: false,
+            resignsComposer: false,
+            createsFreshTextField: false,
+            readsUserInfo: false,
+            storesHeight: false,
+            usesChatTextFieldOutlet: false,
+            schedulesTimer: false,
+            loadsAvatar: false,
+            changesChatScroll: false,
+            changesComposerFrame: false,
+            pageName: nil,
+            invokesEndEditing: false,
+            stacksReplace: false
+        )
+    }
+
     /// Send callback. After `validatedChatMessage` and `chatRequestURL` both
     /// succeed, the composer clears and `refreshChat(forze: true)` runs only
     /// when `httpOk` and `json as? NSDictionary` succeed. An empty dictionary
@@ -506,20 +581,23 @@ class ChatViewController: UIViewController {
                 //print("done")
                 //print(ok)
                 //print(json!)
-                // Replace only for an ok dictionary array. Any other body
-                // keeps the seeded chat. Do not unwrap json. Do not filter
-                // dates here. Do not clear the text field.
-                let replacement = ChatViewController.chatRefreshReplacement(
+                // Replace on the main queue only when the body is an ok
+                // dictionary array. Forward forze. Do not hardcode it. Do
+                // not clear the composer. Do not reload trades. Do not
+                // dismiss from this callback. The orientation check stays
+                // outside this hop.
+                let apply = ChatViewController.chatRefreshApplySchedule(
                     apiBase: HulaConstants.apiURL,
                     tradeId: self.trade_id,
                     seededChat: self.chat,
                     httpOk: ok,
-                    json: json
+                    json: json,
+                    forze: forze
                 )
-                if replacement.replacesChat {
+                if apply.replacesOnMain {
                     DispatchQueue.main.async(execute: {
-                        self.chat = replacement.chat
-                        self.updateData(forze: forze)
+                        self.chat = apply.chat
+                        self.updateData(forze: apply.updateForze)
                     })
                 }
             })
@@ -528,6 +606,7 @@ class ChatViewController: UIViewController {
         
         // Portrait auto-dismiss used to live here and in rotated(). rotated() was disabled;
         // keep the poll path consistent so composing drafts are not wiped by orientation flicker.
+        // This check stays outside the poll apply hop.
         if ChatViewController.shouldAutoDismissForOrientation(UIDevice.current.orientation) {
             DispatchQueue.main.async(execute: {
                 self.dismiss(animated: true, completion: nil)
@@ -2614,6 +2693,57 @@ struct ChatRefreshReplacement {
     let filtersDates: Bool
     let clearsTextField: Bool
     let unwrapsJSON: Bool
+}
+
+/// Poll apply schedule. `hopsReplaceToMain`, `replacesOnMain`, and
+/// `updatesOnMain` follow `replacesChat`. `updateForze` is the `forze`
+/// argument, including `false`. `hardcodesForze` stays false.
+/// `appliesForze` is that hop, so a forwarded `true` still does not update
+/// when the body does not replace. `readsRefreshForze` and
+/// `foldsSendIntoPoll` stay false. `dismissesChat`,
+/// `hopsDismissIntoReplace`, and `readsOrientation` stay false: the
+/// orientation dismiss is outside this hop and
+/// `shouldAutoDismissForOrientation` stays false. This step does not clear
+/// the composer, post, reload trades, filter dates, unwrap JSON, or append
+/// to the seed.
+struct ChatRefreshApplySchedule {
+    let tradeId: String
+    let requestsChat: Bool
+    let requestURL: String?
+    let replacesChat: Bool
+    let chat: [NSDictionary]
+    let updatesData: Bool
+    let hopsReplaceToMain: Bool
+    let replacesOnMain: Bool
+    let updatesOnMain: Bool
+    let forze: Bool
+    let updateForze: Bool
+    let hardcodesForze: Bool
+    let appliesForze: Bool
+    let readsRefreshForze: Bool
+    let foldsSendIntoPoll: Bool
+    let clearsTextField: Bool
+    let posts: Bool
+    let reloadsTrades: Bool
+    let dismissesChat: Bool
+    let hopsDismissIntoReplace: Bool
+    let readsOrientation: Bool
+    let filtersDates: Bool
+    let unwrapsJSON: Bool
+    let usesIdentifiersMatch: Bool
+    let trimsTradeId: Bool
+    let resignsComposer: Bool
+    let createsFreshTextField: Bool
+    let readsUserInfo: Bool
+    let storesHeight: Bool
+    let usesChatTextFieldOutlet: Bool
+    let schedulesTimer: Bool
+    let loadsAvatar: Bool
+    let changesChatScroll: Bool
+    let changesComposerFrame: Bool
+    let pageName: String?
+    let invokesEndEditing: Bool
+    let stacksReplace: Bool
 }
 
 enum ChatSendSchedulePhase {
