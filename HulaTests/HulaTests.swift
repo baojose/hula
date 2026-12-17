@@ -28817,6 +28817,796 @@ class HulaTests: XCTestCase {
         ))
     }
 
+    func testChatDataScrollApplyReloadsOutsideAndHopsOffsets() {
+        let productsReceivedTag = 90445
+        XCTAssertTrue(ProductIdentityPolicy.identifiersMatch(nil, ""))
+        XCTAssertFalse(TradeTurnPolicy.idsMatch(nil, ""))
+        XCTAssertNotEqual(
+            TradeTurnPolicy.idsMatch(nil, ""),
+            ProductIdentityPolicy.identifiersMatch(nil, "")
+        )
+        XCTAssertEqual(ChatViewController().keyboardHeight, CGFloat(150))
+
+        func schedule(
+            previousSectionCount: Int,
+            previousHash: Int,
+            nextSectionCount: Int,
+            nextHash: Int,
+            forze: Bool,
+            savedX: CGFloat,
+            savedY: CGFloat,
+            contentHeight: CGFloat,
+            frameHeight: CGFloat
+        ) -> ChatDataScrollApplySchedule {
+            return ChatViewController.chatDataScrollApplySchedule(
+                previousSectionCount: previousSectionCount,
+                previousHash: previousHash,
+                nextSectionCount: nextSectionCount,
+                nextHash: nextHash,
+                forze: forze,
+                savedOffset: CGPoint(x: savedX, y: savedY),
+                contentHeight: contentHeight,
+                frameHeight: frameHeight
+            )
+        }
+        func decision(
+            previousSectionCount: Int,
+            previousHash: Int,
+            nextSectionCount: Int,
+            nextHash: Int,
+            forze: Bool,
+            savedX: CGFloat,
+            savedY: CGFloat,
+            contentHeight: CGFloat,
+            frameHeight: CGFloat
+        ) -> ChatDataScroll {
+            return ChatViewController.chatDataScroll(
+                previousSectionCount: previousSectionCount,
+                previousHash: previousHash,
+                nextSectionCount: nextSectionCount,
+                nextHash: nextHash,
+                forze: forze,
+                savedOffset: CGPoint(x: savedX, y: savedY),
+                contentHeight: contentHeight,
+                frameHeight: frameHeight
+            )
+        }
+        func assertCommon(_ action: ChatDataScrollApplySchedule) {
+            XCTAssertTrue(action.reloadsOutsideHop)
+            XCTAssertFalse(action.hopsReloadToMain)
+            XCTAssertFalse(action.reloadsOnMain)
+            XCTAssertTrue(action.reloadsTable)
+            XCTAssertFalse(action.skipsReload)
+            XCTAssertEqual(action.hopsScrollToMain, action.scrolls)
+            XCTAssertEqual(action.scrollsOnMain, action.scrolls)
+            XCTAssertEqual(action.restoresOnMain, action.scrolls)
+            XCTAssertEqual(action.setsBottomOnMain, action.scrolls)
+            XCTAssertEqual(action.usesMainQueue, action.scrolls)
+            XCTAssertEqual(action.readsContentSize, action.scrolls)
+            XCTAssertTrue(action.readsContentOffset)
+            XCTAssertEqual(action.appliesForze, action.forze && action.scrolls)
+            XCTAssertEqual(action.scrollsBecauseForze, action.forze)
+            XCTAssertFalse(action.hardcodesForze)
+            XCTAssertFalse(action.requiresEveryReason)
+            XCTAssertFalse(action.ignoresShrink)
+            XCTAssertFalse(action.clampsSectionCount)
+            XCTAssertFalse(action.bottomBeforeRestore)
+            XCTAssertFalse(action.usesSavedXForBottom)
+            XCTAssertFalse(action.usesSavedYForBottom)
+            XCTAssertFalse(action.clampsBottomY)
+            XCTAssertFalse(action.roundsBottomY)
+            XCTAssertFalse(action.stacksScroll)
+            XCTAssertFalse(action.invokesScroll)
+            XCTAssertFalse(action.readsTable)
+            XCTAssertFalse(action.usesBackgroundQueue)
+            XCTAssertFalse(action.foldsRefreshIntoScroll)
+            XCTAssertFalse(action.readsRefreshApply)
+            XCTAssertFalse(action.replacesChat)
+            XCTAssertTrue(action.replacesFromHourSections)
+            XCTAssertFalse(action.groupsHours)
+            XCTAssertFalse(action.readsChat)
+            XCTAssertFalse(action.filtersDates)
+            XCTAssertFalse(action.clearsTextField)
+            XCTAssertFalse(action.posts)
+            XCTAssertFalse(action.reloadsTrades)
+            XCTAssertFalse(action.dismissesChat)
+            XCTAssertFalse(action.readsOrientation)
+            XCTAssertFalse(action.usesIdentifiersMatch)
+            XCTAssertFalse(action.trimsTradeId)
+            XCTAssertFalse(action.resignsComposer)
+            XCTAssertFalse(action.createsFreshTextField)
+            XCTAssertFalse(action.readsUserInfo)
+            XCTAssertFalse(action.storesHeight)
+            XCTAssertFalse(action.usesChatTextFieldOutlet)
+            XCTAssertFalse(action.schedulesTimer)
+            XCTAssertFalse(action.loadsAvatar)
+            XCTAssertFalse(action.changesComposerFrame)
+            XCTAssertFalse(action.changesChatScroll)
+            XCTAssertNil(action.pageName)
+            XCTAssertNotEqual(action.pageName, "" as String?)
+            XCTAssertNotEqual(action.pageName, "chat" as String?)
+            XCTAssertNotEqual(action.pageName, " hello " as String?)
+            XCTAssertFalse(action.invokesEndEditing)
+        }
+        func assertMatchesDecision(
+            _ action: ChatDataScrollApplySchedule,
+            previousSectionCount: Int,
+            previousHash: Int,
+            nextSectionCount: Int,
+            nextHash: Int,
+            forze: Bool,
+            savedX: CGFloat,
+            savedY: CGFloat,
+            contentHeight: CGFloat,
+            frameHeight: CGFloat
+        ) {
+            let direct = decision(
+                previousSectionCount: previousSectionCount,
+                previousHash: previousHash,
+                nextSectionCount: nextSectionCount,
+                nextHash: nextHash,
+                forze: forze,
+                savedX: savedX,
+                savedY: savedY,
+                contentHeight: contentHeight,
+                frameHeight: frameHeight
+            )
+            XCTAssertEqual(action.scrolls, direct.scrolls)
+            XCTAssertEqual(action.scrollsBecauseSectionCount, direct.scrollsBecauseSectionCount)
+            XCTAssertEqual(action.scrollsBecauseHash, direct.scrollsBecauseHash)
+            XCTAssertEqual(action.scrollsBecauseForze, direct.scrollsBecauseForze)
+            XCTAssertEqual(action.restoreAnimated, direct.restoreAnimated)
+            XCTAssertEqual(action.bottomAnimated, direct.bottomAnimated)
+            XCTAssertEqual(action.restoresBeforeBottom, direct.restoresBeforeBottom)
+            XCTAssertEqual(action.savedOffsetX, direct.savedOffsetX)
+            XCTAssertEqual(action.savedOffsetY, direct.savedOffsetY)
+            XCTAssertEqual(action.bottomX, direct.bottomX)
+            XCTAssertEqual(action.bottomY, direct.bottomY)
+            XCTAssertEqual(action.usesZeroBottomX, direct.usesZeroBottomX)
+            XCTAssertEqual(action.reloadsOutsideHop, direct.reloadsTable)
+            XCTAssertNotEqual(action.hopsReloadToMain, direct.reloadsTable)
+            XCTAssertTrue(direct.reloadsTable)
+            XCTAssertFalse(direct.skipsReload)
+            XCTAssertFalse(direct.clampsBottomY)
+            XCTAssertFalse(direct.roundsBottomY)
+        }
+        func assertQuiet(_ action: ChatDataScrollApplySchedule) {
+            assertCommon(action)
+            XCTAssertFalse(action.scrolls)
+            XCTAssertFalse(action.hopsScrollToMain)
+            XCTAssertFalse(action.scrollsOnMain)
+            XCTAssertFalse(action.restoresOnMain)
+            XCTAssertFalse(action.setsBottomOnMain)
+            XCTAssertTrue(action.reloadsOutsideHop)
+            XCTAssertFalse(action.hopsReloadToMain)
+            XCTAssertFalse(action.reloadsOnMain)
+            XCTAssertFalse(action.usesMainQueue)
+            XCTAssertFalse(action.readsContentSize)
+            XCTAssertFalse(action.scrollsBecauseSectionCount)
+            XCTAssertFalse(action.scrollsBecauseHash)
+            XCTAssertFalse(action.scrollsBecauseForze)
+            XCTAssertFalse(action.appliesForze)
+            XCTAssertFalse(action.forze)
+            XCTAssertNil(action.restoreAnimated)
+            XCTAssertNotEqual(action.restoreAnimated, false as Bool?)
+            XCTAssertNotEqual(action.restoreAnimated, true as Bool?)
+            XCTAssertNil(action.bottomAnimated)
+            XCTAssertNotEqual(action.bottomAnimated, false as Bool?)
+            XCTAssertNotEqual(action.bottomAnimated, true as Bool?)
+            XCTAssertFalse(action.restoresBeforeBottom)
+            XCTAssertNil(action.savedOffset)
+            XCTAssertNil(action.savedOffsetX)
+            XCTAssertNotEqual(action.savedOffsetX, CGFloat(0) as CGFloat?)
+            XCTAssertNotEqual(action.savedOffsetX, CGFloat(12) as CGFloat?)
+            XCTAssertNil(action.savedOffsetY)
+            XCTAssertNotEqual(action.savedOffsetY, CGFloat(0) as CGFloat?)
+            XCTAssertNotEqual(action.savedOffsetY, CGFloat(-4) as CGFloat?)
+            XCTAssertNil(action.bottomOffset)
+            XCTAssertNil(action.bottomX)
+            XCTAssertNotEqual(action.bottomX, CGFloat(0) as CGFloat?)
+            XCTAssertNil(action.bottomY)
+            XCTAssertNotEqual(action.bottomY, CGFloat(0) as CGFloat?)
+            XCTAssertNotEqual(action.bottomY, CGFloat(300) as CGFloat?)
+            XCTAssertNotEqual(action.bottomY, CGFloat(60.25) as CGFloat?)
+            XCTAssertNotEqual(action.bottomY, CGFloat(-50) as CGFloat?)
+            XCTAssertFalse(action.usesZeroBottomX)
+        }
+        func assertHop(_ action: ChatDataScrollApplySchedule, bottomY: CGFloat) {
+            assertCommon(action)
+            XCTAssertTrue(action.scrolls)
+            XCTAssertTrue(action.hopsScrollToMain)
+            XCTAssertTrue(action.scrollsOnMain)
+            XCTAssertTrue(action.restoresOnMain)
+            XCTAssertTrue(action.setsBottomOnMain)
+            XCTAssertTrue(action.reloadsOutsideHop)
+            XCTAssertFalse(action.hopsReloadToMain)
+            XCTAssertFalse(action.reloadsOnMain)
+            XCTAssertTrue(action.usesMainQueue)
+            XCTAssertTrue(action.readsContentSize)
+            XCTAssertEqual(action.restoreAnimated, false as Bool?)
+            XCTAssertNotEqual(action.restoreAnimated, true as Bool?)
+            XCTAssertNotEqual(action.restoreAnimated, nil as Bool?)
+            XCTAssertEqual(action.bottomAnimated, true as Bool?)
+            XCTAssertNotEqual(action.bottomAnimated, false as Bool?)
+            XCTAssertNotEqual(action.bottomAnimated, nil as Bool?)
+            XCTAssertTrue(action.restoresBeforeBottom)
+            XCTAssertEqual(action.savedOffsetX, CGFloat(12) as CGFloat?)
+            XCTAssertEqual(action.savedOffsetY, CGFloat(-4) as CGFloat?)
+            XCTAssertNotEqual(action.savedOffsetY, CGFloat(0) as CGFloat?)
+            if let saved = action.savedOffset {
+                XCTAssertEqual(saved.x, CGFloat(12))
+                XCTAssertEqual(saved.y, CGFloat(-4))
+            } else {
+                XCTFail("saved offset")
+            }
+            XCTAssertEqual(action.bottomX, CGFloat(0) as CGFloat?)
+            XCTAssertNotEqual(action.bottomX, action.savedOffsetX)
+            XCTAssertEqual(action.bottomY, bottomY as CGFloat?)
+            if let bottom = action.bottomOffset {
+                XCTAssertEqual(bottom.x, CGFloat(0))
+                XCTAssertEqual(bottom.y, bottomY)
+            } else {
+                XCTFail("bottom offset")
+            }
+            XCTAssertTrue(action.usesZeroBottomX)
+            XCTAssertFalse(action.clampsBottomY)
+            XCTAssertFalse(action.roundsBottomY)
+        }
+
+        let quiet = schedule(
+            previousSectionCount: 1,
+            previousHash: 7,
+            nextSectionCount: 1,
+            nextHash: 7,
+            forze: false,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        assertQuiet(quiet)
+        assertMatchesDecision(
+            quiet,
+            previousSectionCount: 1,
+            previousHash: 7,
+            nextSectionCount: 1,
+            nextHash: 7,
+            forze: false,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        XCTAssertNotEqual(quiet.hopsScrollToMain, ProductIdentityPolicy.identifiersMatch(nil, ""))
+        XCTAssertNotEqual(quiet.scrolls, TradeTurnPolicy.idsMatch(nil, ""))
+        let quietAgain = schedule(
+            previousSectionCount: 1,
+            previousHash: 7,
+            nextSectionCount: 1,
+            nextHash: 7,
+            forze: false,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        assertQuiet(quietAgain)
+        XCTAssertFalse(quietAgain.stacksScroll)
+        XCTAssertNil(quietAgain.bottomY)
+
+        let zeroHash = schedule(
+            previousSectionCount: 0,
+            previousHash: 0,
+            nextSectionCount: 0,
+            nextHash: 0,
+            forze: false,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        assertQuiet(zeroHash)
+        XCTAssertTrue(ProductIdentityPolicy.identifiersMatch("0", "0"))
+        XCTAssertFalse(zeroHash.usesIdentifiersMatch)
+        XCTAssertFalse(zeroHash.hopsScrollToMain)
+
+        let negativeCount = schedule(
+            previousSectionCount: -1,
+            previousHash: 4,
+            nextSectionCount: -1,
+            nextHash: 4,
+            forze: false,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        assertQuiet(negativeCount)
+        XCTAssertFalse(negativeCount.clampsSectionCount)
+
+        let sectionOnly = schedule(
+            previousSectionCount: 1,
+            previousHash: 7,
+            nextSectionCount: 2,
+            nextHash: 7,
+            forze: false,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        assertHop(sectionOnly, bottomY: 300)
+        assertMatchesDecision(
+            sectionOnly,
+            previousSectionCount: 1,
+            previousHash: 7,
+            nextSectionCount: 2,
+            nextHash: 7,
+            forze: false,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        XCTAssertTrue(sectionOnly.scrollsBecauseSectionCount)
+        XCTAssertFalse(sectionOnly.scrollsBecauseHash)
+        XCTAssertFalse(sectionOnly.scrollsBecauseForze)
+        XCTAssertFalse(sectionOnly.appliesForze)
+        XCTAssertFalse(sectionOnly.forze)
+        XCTAssertFalse(sectionOnly.hardcodesForze)
+        XCTAssertNotEqual(sectionOnly.bottomY, CGFloat(400) as CGFloat?)
+        XCTAssertNotEqual(sectionOnly.bottomY, CGFloat(100) as CGFloat?)
+        XCTAssertNotEqual(sectionOnly.bottomY, CGFloat(500) as CGFloat?)
+        XCTAssertFalse(sectionOnly.hopsReloadToMain)
+        XCTAssertTrue(sectionOnly.reloadsOutsideHop)
+
+        let shrink = schedule(
+            previousSectionCount: 3,
+            previousHash: 7,
+            nextSectionCount: 1,
+            nextHash: 7,
+            forze: false,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        assertHop(shrink, bottomY: 300)
+        XCTAssertTrue(shrink.scrollsBecauseSectionCount)
+        XCTAssertFalse(shrink.ignoresShrink)
+        XCTAssertFalse(shrink.hopsReloadToMain)
+
+        let hashOnly = schedule(
+            previousSectionCount: 1,
+            previousHash: 7,
+            nextSectionCount: 1,
+            nextHash: 8,
+            forze: false,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        assertHop(hashOnly, bottomY: 300)
+        XCTAssertFalse(hashOnly.scrollsBecauseSectionCount)
+        XCTAssertTrue(hashOnly.scrollsBecauseHash)
+        XCTAssertFalse(hashOnly.appliesForze)
+
+        let forced = schedule(
+            previousSectionCount: 1,
+            previousHash: 7,
+            nextSectionCount: 1,
+            nextHash: 7,
+            forze: true,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        assertHop(forced, bottomY: 300)
+        XCTAssertFalse(forced.scrollsBecauseSectionCount)
+        XCTAssertFalse(forced.scrollsBecauseHash)
+        XCTAssertTrue(forced.scrollsBecauseForze)
+        XCTAssertTrue(forced.appliesForze)
+        XCTAssertTrue(forced.forze)
+        XCTAssertFalse(forced.hardcodesForze)
+        XCTAssertNotEqual(forced.hopsScrollToMain, quiet.hopsScrollToMain)
+        let forcedAgain = schedule(
+            previousSectionCount: 1,
+            previousHash: 7,
+            nextSectionCount: 1,
+            nextHash: 7,
+            forze: true,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        assertHop(forcedAgain, bottomY: 300)
+        XCTAssertFalse(forcedAgain.stacksScroll)
+        XCTAssertEqual(forcedAgain.bottomY, CGFloat(300) as CGFloat?)
+        XCTAssertNotEqual(forcedAgain.bottomY, CGFloat(600) as CGFloat?)
+
+        let combined = schedule(
+            previousSectionCount: 1,
+            previousHash: 7,
+            nextSectionCount: 2,
+            nextHash: 9,
+            forze: true,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        assertHop(combined, bottomY: 300)
+        XCTAssertTrue(combined.scrollsBecauseSectionCount)
+        XCTAssertTrue(combined.scrollsBecauseHash)
+        XCTAssertTrue(combined.scrollsBecauseForze)
+        XCTAssertFalse(combined.requiresEveryReason)
+        XCTAssertEqual(combined.bottomY, CGFloat(300) as CGFloat?)
+        XCTAssertNotEqual(combined.bottomY, CGFloat(900) as CGFloat?)
+        XCTAssertFalse(combined.hopsReloadToMain)
+
+        let fractional = schedule(
+            previousSectionCount: 0,
+            previousHash: 1,
+            nextSectionCount: 0,
+            nextHash: 2,
+            forze: false,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 100.5,
+            frameHeight: 40.25
+        )
+        assertHop(fractional, bottomY: 60.25)
+        XCTAssertEqual(fractional.bottomY, CGFloat(60.25) as CGFloat?)
+        XCTAssertNotEqual(fractional.bottomY, CGFloat(60) as CGFloat?)
+        XCTAssertNotEqual(fractional.bottomY, CGFloat(61) as CGFloat?)
+        XCTAssertFalse(fractional.roundsBottomY)
+        XCTAssertFalse(fractional.hopsReloadToMain)
+
+        let shorter = schedule(
+            previousSectionCount: 0,
+            previousHash: 1,
+            nextSectionCount: 1,
+            nextHash: 1,
+            forze: false,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: -10,
+            frameHeight: 40
+        )
+        assertHop(shorter, bottomY: -50)
+        XCTAssertEqual(shorter.bottomY, CGFloat(-50) as CGFloat?)
+        XCTAssertNotEqual(shorter.bottomY, CGFloat(0) as CGFloat?)
+        XCTAssertFalse(shorter.clampsBottomY)
+
+        let emptySize = schedule(
+            previousSectionCount: 0,
+            previousHash: 1,
+            nextSectionCount: 0,
+            nextHash: 1,
+            forze: true,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 0,
+            frameHeight: 0
+        )
+        assertHop(emptySize, bottomY: 0)
+        XCTAssertEqual(emptySize.bottomY, CGFloat(0) as CGFloat?)
+        XCTAssertNotEqual(emptySize.bottomY, nil as CGFloat?)
+        XCTAssertTrue(emptySize.appliesForze)
+
+        let sameSize = schedule(
+            previousSectionCount: 4,
+            previousHash: 4,
+            nextSectionCount: 4,
+            nextHash: 5,
+            forze: false,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 50,
+            frameHeight: 50
+        )
+        assertHop(sameSize, bottomY: 0)
+        XCTAssertEqual(sameSize.bottomY, CGFloat(0) as CGFloat?)
+        XCTAssertNotEqual(sameSize.bottomX, nil as CGFloat?)
+
+        let negativeFrame = schedule(
+            previousSectionCount: 1,
+            previousHash: 1,
+            nextSectionCount: 1,
+            nextHash: 1,
+            forze: true,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 100,
+            frameHeight: -3
+        )
+        assertHop(negativeFrame, bottomY: 103)
+        XCTAssertEqual(negativeFrame.bottomY, CGFloat(103) as CGFloat?)
+        XCTAssertNotEqual(negativeFrame.bottomY, CGFloat(-3) as CGFloat?)
+        XCTAssertNotEqual(negativeFrame.bottomY, CGFloat(100) as CGFloat?)
+        XCTAssertFalse(negativeFrame.clampsBottomY)
+
+        let sameExtreme = schedule(
+            previousSectionCount: 1,
+            previousHash: Int.min,
+            nextSectionCount: 1,
+            nextHash: Int.min,
+            forze: false,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        assertQuiet(sameExtreme)
+        let extreme = schedule(
+            previousSectionCount: 1,
+            previousHash: Int.min,
+            nextSectionCount: 1,
+            nextHash: Int.max,
+            forze: false,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        assertHop(extreme, bottomY: 300)
+        XCTAssertTrue(extreme.scrollsBecauseHash)
+        XCTAssertFalse(extreme.scrollsBecauseSectionCount)
+
+        func chatMessage(date: String, text: String) -> NSMutableDictionary {
+            let item = NSMutableDictionary()
+            item.setValue(date, forKey: "date")
+            item.setValue(text, forKey: "message")
+            return item
+        }
+        let firstDate = "2020-01-01T00:00:00.000Z"
+        let paddedDate = " 2020-01-01T10:02:00.000Z "
+        XCTAssertEqual(CommonUtils.chatDateSectionKey(paddedDate), " 2020-01-01T1")
+        XCTAssertNotEqual(CommonUtils.chatDateSectionKey(paddedDate), "2020-01-01T10")
+        let first = ChatViewController.chatHourSections(chat: [chatMessage(date: firstDate, text: "a")])
+        let regrouped = ChatViewController.chatHourSections(chat: [chatMessage(date: firstDate, text: "a")])
+        XCTAssertEqual(first.sectionKeys, ["2020-01-01T00"])
+        XCTAssertFalse(first.trimsDate)
+        let unchanged = schedule(
+            previousSectionCount: first.sectionKeys.count,
+            previousHash: first.sortedChat.hashValue,
+            nextSectionCount: regrouped.sectionKeys.count,
+            nextHash: regrouped.sortedChat.hashValue,
+            forze: false,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        assertQuiet(unchanged)
+        XCTAssertFalse(unchanged.groupsHours)
+        XCTAssertFalse(unchanged.readsChat)
+        let grew = ChatViewController.chatHourSections(chat: [
+            chatMessage(date: firstDate, text: "a"),
+            chatMessage(date: "2020-01-01T05:00:00.000Z", text: "b")
+        ])
+        XCTAssertEqual(grew.sectionKeys.count, 2)
+        let grewScroll = schedule(
+            previousSectionCount: first.sectionKeys.count,
+            previousHash: first.sortedChat.hashValue,
+            nextSectionCount: grew.sectionKeys.count,
+            nextHash: grew.sortedChat.hashValue,
+            forze: false,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        assertHop(grewScroll, bottomY: 300)
+        XCTAssertTrue(grewScroll.scrollsBecauseSectionCount)
+        XCTAssertFalse(grewScroll.groupsHours)
+        XCTAssertFalse(grewScroll.readsChat)
+
+        let base = "https://api.example.test/v1/"
+        let seedMessage: NSDictionary = [
+            "message": "keep-me",
+            "date": firstDate,
+            "user_id": " bike "
+        ]
+        let fresh: [NSDictionary] = [["message": "fresh", "date": firstDate]]
+        let poll = ChatViewController.chatRefreshApplySchedule(
+            apiBase: base,
+            tradeId: " bike ",
+            seededChat: [seedMessage],
+            httpOk: true,
+            json: fresh,
+            forze: false
+        )
+        XCTAssertTrue(poll.replacesOnMain)
+        XCTAssertFalse(poll.updateForze)
+        XCTAssertFalse(poll.changesChatScroll)
+        XCTAssertEqual(poll.tradeId, " bike ")
+        XCTAssertNotEqual(poll.tradeId, "bike")
+        let pollDoesNotScroll = schedule(
+            previousSectionCount: 1,
+            previousHash: 7,
+            nextSectionCount: 1,
+            nextHash: 7,
+            forze: poll.updateForze,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        assertQuiet(pollDoesNotScroll)
+        XCTAssertFalse(pollDoesNotScroll.foldsRefreshIntoScroll)
+        XCTAssertFalse(pollDoesNotScroll.readsRefreshApply)
+        XCTAssertFalse(pollDoesNotScroll.replacesChat)
+        XCTAssertNotEqual(pollDoesNotScroll.replacesChat, poll.replacesChat)
+        XCTAssertNotEqual(pollDoesNotScroll.hopsScrollToMain, poll.hopsReplaceToMain)
+        let pollForced = schedule(
+            previousSectionCount: 1,
+            previousHash: 7,
+            nextSectionCount: 1,
+            nextHash: 7,
+            forze: true,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        assertHop(pollForced, bottomY: 300)
+        XCTAssertFalse(pollForced.readsRefreshApply)
+        XCTAssertFalse(pollForced.replacesChat)
+        XCTAssertTrue(pollForced.appliesForze)
+        let missedPoll = ChatViewController.chatRefreshApplySchedule(
+            apiBase: base,
+            tradeId: " bike ",
+            seededChat: [seedMessage],
+            httpOk: true,
+            json: "216",
+            forze: true
+        )
+        XCTAssertFalse(missedPoll.replacesOnMain)
+        XCTAssertTrue(missedPoll.updateForze)
+        XCTAssertFalse(missedPoll.changesChatScroll)
+        let stringBodyStillQuiet = schedule(
+            previousSectionCount: 1,
+            previousHash: 7,
+            nextSectionCount: 1,
+            nextHash: 7,
+            forze: false,
+            savedX: 12,
+            savedY: -4,
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        assertQuiet(stringBodyStillQuiet)
+        XCTAssertNotEqual(stringBodyStillQuiet.hopsScrollToMain, missedPoll.updateForze)
+
+        let show = ChatViewController.chatKeyboardWillShow(
+            userInfo: [UIKeyboardFrameEndUserInfoKey: NSValue(cgRect: CGRect(x: 12, y: 400, width: 375, height: 216))],
+            viewSize: CGSize(width: 320, height: 480)
+        )
+        XCTAssertTrue(show.storesHeight)
+        XCTAssertTrue(show.usesChatTextFieldOutlet)
+        XCTAssertEqual(show.duration, 0.3)
+        XCTAssertEqual(show.frame.origin.y, CGFloat(-216))
+        XCTAssertFalse(show.resignsComposer)
+        XCTAssertFalse(sectionOnly.storesHeight)
+        XCTAssertFalse(sectionOnly.usesChatTextFieldOutlet)
+        let stringHeight = ChatViewController.chatKeyboardWillShow(
+            userInfo: [UIKeyboardFrameEndUserInfoKey: "216"],
+            viewSize: CGSize(width: 320, height: 480)
+        )
+        XCTAssertFalse(stringHeight.storesHeight)
+        XCTAssertEqual(stringHeight.duration, 0)
+        let began = ChatViewController.chatTextFieldDidBeginEditing(
+            keyboardHeight: 216,
+            viewSize: CGSize(width: 320, height: 480)
+        )
+        XCTAssertTrue(began.usesPassedTextField)
+        XCTAssertFalse(began.usesChatTextFieldOutlet)
+        XCTAssertTrue(began.up)
+        XCTAssertEqual(began.duration, 0.3)
+        XCTAssertFalse(began.resignsComposer)
+        XCTAssertFalse(sectionOnly.readsUserInfo)
+        let ended = ChatViewController.chatTextFieldDidEndEditing(
+            keyboardHeight: 216,
+            viewSize: CGSize(width: 320, height: 480)
+        )
+        XCTAssertFalse(ended.up)
+        XCTAssertEqual(ended.duration, 0.2)
+        XCTAssertEqual(ended.frame.origin.y, CGFloat(0))
+        XCTAssertFalse(ended.resignsComposer)
+        XCTAssertFalse(ended.createsFreshTextField)
+        let dismissTap = ChatViewController.chatEndEditing(
+            keyboardHeight: 216,
+            viewSize: CGSize(width: 320, height: 480)
+        )
+        XCTAssertTrue(dismissTap.createsFreshTextField)
+        XCTAssertTrue(dismissTap.resignsComposer)
+        XCTAssertFalse(dismissTap.up)
+        XCTAssertEqual(dismissTap.duration, 0.2)
+        XCTAssertFalse(sectionOnly.createsFreshTextField)
+        XCTAssertFalse(sectionOnly.resignsComposer)
+
+        let own = chatMessage(date: firstDate, text: "keep")
+        own.setValue("me", forKey: "user_id")
+        let ownChrome = ChatViewController.chatCellChrome(
+            comment: own,
+            viewerId: "me",
+            userNick: "Ada",
+            youLabel: "You"
+        )
+        XCTAssertEqual(ownChrome.holderOriginX, CGFloat(121))
+        let other = chatMessage(date: firstDate, text: " hello ")
+        other.setValue(" bike ", forKey: "user_id")
+        let otherChrome = ChatViewController.chatCellChrome(
+            comment: other,
+            viewerId: "me",
+            userNick: "Ada",
+            youLabel: "You"
+        )
+        XCTAssertEqual(otherChrome.holderOriginX, CGFloat(182))
+        XCTAssertEqual(otherChrome.messageText, " hello ")
+        XCTAssertNotEqual(otherChrome.messageText, "hello")
+        XCTAssertFalse(sectionOnly.loadsAvatar)
+        XCTAssertFalse(sectionOnly.changesChatScroll)
+
+        let load = ChatViewController.chatComposerFrame(phase: .didLoad)
+        XCTAssertEqual(load.cornerRadius, CGFloat(15) as CGFloat?)
+        XCTAssertEqual(load.borderWidth, CGFloat(1.0) as CGFloat?)
+        XCTAssertEqual(load.borderAlpha, CGFloat(0.8) as CGFloat?)
+        XCTAssertEqual(NSStringFromSelector(load.tapSelector), "endEditing")
+        XCTAssertFalse(load.changesChatScroll)
+        XCTAssertFalse(sectionOnly.changesComposerFrame)
+        let timerLoad = ChatViewController.chatRefreshTimer(phase: .didLoad)
+        XCTAssertEqual(timerLoad.interval, 4 as TimeInterval?)
+        let timerAppear = ChatViewController.chatRefreshTimer(phase: .willAppear)
+        XCTAssertEqual(timerAppear.interval, 10 as TimeInterval?)
+        XCTAssertFalse(sectionOnly.schedulesTimer)
+        let screen = ChatViewController.chatAppearAnalytics(phase: .willAppear)
+        XCTAssertEqual(screen.pageName, "chat" as String?)
+        XCTAssertNil(sectionOnly.pageName)
+        XCTAssertNotEqual(sectionOnly.pageName, screen.pageName)
+
+        let close = ChatViewController.chatCloseDismiss(
+            tradeId: " bike ",
+            draft: " hello ",
+            httpOk: true,
+            json: fresh
+        )
+        XCTAssertTrue(close.dismissesChat)
+        XCTAssertTrue(close.reloadsTrades)
+        XCTAssertEqual(close.tradeId, " bike ")
+        XCTAssertEqual(close.keptDraft, " hello ")
+        XCTAssertFalse(sectionOnly.dismissesChat)
+        XCTAssertFalse(sectionOnly.reloadsTrades)
+        XCTAssertNotEqual(sectionOnly.reloadsTrades, close.reloadsTrades)
+
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.portrait))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.portraitUpsideDown))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.landscapeLeft))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.faceUp))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.unknown))
+        XCTAssertFalse(sectionOnly.readsOrientation)
+        XCTAssertNil(HLSwappViewController.chatSegueBadgeHide(
+            resolvedTrade: nil,
+            storedPeerId: " bike "
+        ).hidesCurrentChatBadge)
+        XCTAssertFalse(TradeTurnPolicy.showsWaitingForReply(
+            turnUserId: "peer",
+            viewerId: "me",
+            waitingTurnEnabled: false
+        ))
+        XCTAssertFalse(TradeTurnPolicy.shouldBlockOffer(
+            turnUserId: "peer",
+            viewerId: "me",
+            buttonTag: 1,
+            productsReceivedTag: productsReceivedTag,
+            turnGateEnabled: false
+        ))
+    }
+
     private func nickJSON(_ raw: String) -> Any? {
         guard let data = raw.data(using: String.Encoding.utf8) else {
             return nil

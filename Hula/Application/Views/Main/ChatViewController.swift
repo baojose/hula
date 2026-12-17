@@ -885,6 +885,114 @@ class ChatViewController: UIViewController {
         )
     }
 
+    /// Scroll apply schedule for `updateData`. `chatTableView.reloadData()`
+    /// stays outside the hop. `reloadsOutsideHop` stays true even when
+    /// nothing scrolls, and `hopsReloadToMain` stays false. The saved offset
+    /// and the bottom offset run only inside `DispatchQueue.main.async`,
+    /// and only when `chatDataScroll.scrolls` is true. Any one of a section
+    /// count change, a hash change, or `forze` is enough. Equal counts and
+    /// equal hashes with `forze` false do not hop. A shrink still hops.
+    /// Restore uses the saved offset with `animated` false, then the bottom
+    /// point uses x `0` and `y = contentHeight - frameHeight` with
+    /// `animated` true. Do not clamp that y. Do not round `60.25`. Do not
+    /// change the `chatDataScroll` decision rules. Do not fold
+    /// `chatRefreshApplySchedule` into this helper. A dictionary array that
+    /// replaces the polled thread does not decide this hop.
+    /// `foldsRefreshIntoScroll` and `readsRefreshApply` stay false. Do not
+    /// move `reloadData` into the hop. Do not call `updateData` from tests.
+    /// Do not load the chat table. `identifiersMatch(nil, "")` stays true
+    /// and must not hop a quiet refresh.
+    class func chatDataScrollApplySchedule(
+        previousSectionCount: Int,
+        previousHash: Int,
+        nextSectionCount: Int,
+        nextHash: Int,
+        forze: Bool,
+        savedOffset: CGPoint,
+        contentHeight: CGFloat,
+        frameHeight: CGFloat
+    ) -> ChatDataScrollApplySchedule {
+        let scroll = chatDataScroll(
+            previousSectionCount: previousSectionCount,
+            previousHash: previousHash,
+            nextSectionCount: nextSectionCount,
+            nextHash: nextHash,
+            forze: forze,
+            savedOffset: savedOffset,
+            contentHeight: contentHeight,
+            frameHeight: frameHeight
+        )
+        let hops = scroll.scrolls
+        return ChatDataScrollApplySchedule(
+            scrolls: hops,
+            hopsScrollToMain: hops,
+            scrollsOnMain: hops,
+            restoresOnMain: hops && scroll.restoresSavedOffset,
+            setsBottomOnMain: hops && scroll.setsBottomOffset,
+            reloadsOutsideHop: true,
+            hopsReloadToMain: false,
+            reloadsOnMain: false,
+            reloadsTable: true,
+            skipsReload: false,
+            scrollsBecauseSectionCount: scroll.scrollsBecauseSectionCount,
+            scrollsBecauseHash: scroll.scrollsBecauseHash,
+            scrollsBecauseForze: scroll.scrollsBecauseForze,
+            requiresEveryReason: false,
+            ignoresShrink: false,
+            clampsSectionCount: false,
+            forze: forze,
+            hardcodesForze: false,
+            appliesForze: hops && forze,
+            restoreAnimated: scroll.restoreAnimated,
+            bottomAnimated: scroll.bottomAnimated,
+            restoresBeforeBottom: scroll.restoresBeforeBottom,
+            bottomBeforeRestore: false,
+            savedOffset: scroll.savedOffset,
+            savedOffsetX: scroll.savedOffsetX,
+            savedOffsetY: scroll.savedOffsetY,
+            bottomOffset: scroll.bottomOffset,
+            bottomX: scroll.bottomX,
+            bottomY: scroll.bottomY,
+            usesZeroBottomX: scroll.usesZeroBottomX,
+            usesSavedXForBottom: false,
+            usesSavedYForBottom: false,
+            clampsBottomY: false,
+            roundsBottomY: false,
+            stacksScroll: false,
+            invokesScroll: false,
+            readsTable: false,
+            usesMainQueue: hops,
+            usesBackgroundQueue: false,
+            foldsRefreshIntoScroll: false,
+            readsRefreshApply: false,
+            replacesChat: false,
+            replacesFromHourSections: scroll.replacesFromHourSections,
+            groupsHours: false,
+            readsChat: false,
+            filtersDates: false,
+            clearsTextField: false,
+            posts: false,
+            reloadsTrades: false,
+            dismissesChat: false,
+            readsOrientation: false,
+            usesIdentifiersMatch: false,
+            trimsTradeId: false,
+            resignsComposer: false,
+            createsFreshTextField: false,
+            readsUserInfo: false,
+            storesHeight: false,
+            usesChatTextFieldOutlet: false,
+            schedulesTimer: false,
+            loadsAvatar: false,
+            changesComposerFrame: false,
+            changesChatScroll: false,
+            pageName: nil,
+            invokesEndEditing: false,
+            readsContentOffset: true,
+            readsContentSize: hops
+        )
+    }
+
     func updateData(forze: Bool){
         let prev_co = self.chatTableView.contentOffset
         let prev_sect = self.sectionKeys.count
@@ -892,10 +1000,12 @@ class ChatViewController: UIViewController {
         let grouped = ChatViewController.chatHourSections(chat: self.chat)
         self.sectionKeys = grouped.sectionKeys
         self.sortedChat = grouped.sortedChat
-        self.chatTableView.reloadData()
         let nextCount = self.sectionKeys.count
         let nextHash = self.sortedChat.hashValue
-        let scroll = ChatViewController.chatDataScroll(
+        // Reload stays outside the hop. Offsets run only on the main queue,
+        // and only when the scroll schedule hops. Do not fold the poll
+        // replacement into this decision.
+        let schedule = ChatViewController.chatDataScrollApplySchedule(
             previousSectionCount: prev_sect,
             previousHash: prev_chats,
             nextSectionCount: nextCount,
@@ -905,11 +1015,14 @@ class ChatViewController: UIViewController {
             contentHeight: self.chatTableView.contentSize.height,
             frameHeight: self.chatTableView.frame.size.height
         )
-        if scroll.scrolls {
+        if schedule.reloadsOutsideHop && !schedule.hopsReloadToMain {
+            self.chatTableView.reloadData()
+        }
+        if schedule.hopsScrollToMain {
             print("refreshing chat...")
 
             DispatchQueue.main.async(execute: {
-                let applied = ChatViewController.chatDataScroll(
+                let applied = ChatViewController.chatDataScrollApplySchedule(
                     previousSectionCount: prev_sect,
                     previousHash: prev_chats,
                     nextSectionCount: nextCount,
@@ -919,10 +1032,10 @@ class ChatViewController: UIViewController {
                     contentHeight: self.chatTableView.contentSize.height,
                     frameHeight: self.chatTableView.frame.size.height
                 )
-                if applied.restoresSavedOffset, let saved = applied.savedOffset {
+                if applied.restoresOnMain, let saved = applied.savedOffset {
                     self.chatTableView.setContentOffset(saved, animated: applied.restoreAnimated == true)
                 }
-                if applied.setsBottomOffset, let bottom = applied.bottomOffset {
+                if applied.setsBottomOnMain, let bottom = applied.bottomOffset {
                     self.chatTableView.setContentOffset(bottom, animated: applied.bottomAnimated == true)
                 }
             })
@@ -3647,6 +3760,86 @@ struct ChatDataScroll {
     let readsText: Bool
     let invokesEndEditing: Bool
     let readsWindow: Bool
+}
+
+/// Scroll apply schedule for `updateData`. `hopsScrollToMain`,
+/// `scrollsOnMain`, `restoresOnMain`, and `setsBottomOnMain` follow
+/// `chatDataScroll.scrolls`. `reloadsOutsideHop` stays true and
+/// `hopsReloadToMain` stays false, including when the hop does not run.
+/// `appliesForze` is the hop and the `forze` argument together, so a
+/// forwarded `false` is not rewritten to `true`. `hardcodesForze` stays
+/// false. Nil offsets mean this refresh does not scroll. Nil is not `0`.
+/// A negative bottom y is kept. `60.25` is not rounded.
+/// `foldsRefreshIntoScroll` and `readsRefreshApply` stay false. This step
+/// does not replace the polled array, filter dates, clear the composer,
+/// post, reload trades, dismiss, or read orientation.
+struct ChatDataScrollApplySchedule {
+    let scrolls: Bool
+    let hopsScrollToMain: Bool
+    let scrollsOnMain: Bool
+    let restoresOnMain: Bool
+    let setsBottomOnMain: Bool
+    let reloadsOutsideHop: Bool
+    let hopsReloadToMain: Bool
+    let reloadsOnMain: Bool
+    let reloadsTable: Bool
+    let skipsReload: Bool
+    let scrollsBecauseSectionCount: Bool
+    let scrollsBecauseHash: Bool
+    let scrollsBecauseForze: Bool
+    let requiresEveryReason: Bool
+    let ignoresShrink: Bool
+    let clampsSectionCount: Bool
+    let forze: Bool
+    let hardcodesForze: Bool
+    let appliesForze: Bool
+    let restoreAnimated: Bool?
+    let bottomAnimated: Bool?
+    let restoresBeforeBottom: Bool
+    let bottomBeforeRestore: Bool
+    let savedOffset: CGPoint?
+    let savedOffsetX: CGFloat?
+    let savedOffsetY: CGFloat?
+    let bottomOffset: CGPoint?
+    let bottomX: CGFloat?
+    let bottomY: CGFloat?
+    let usesZeroBottomX: Bool
+    let usesSavedXForBottom: Bool
+    let usesSavedYForBottom: Bool
+    let clampsBottomY: Bool
+    let roundsBottomY: Bool
+    let stacksScroll: Bool
+    let invokesScroll: Bool
+    let readsTable: Bool
+    let usesMainQueue: Bool
+    let usesBackgroundQueue: Bool
+    let foldsRefreshIntoScroll: Bool
+    let readsRefreshApply: Bool
+    let replacesChat: Bool
+    let replacesFromHourSections: Bool
+    let groupsHours: Bool
+    let readsChat: Bool
+    let filtersDates: Bool
+    let clearsTextField: Bool
+    let posts: Bool
+    let reloadsTrades: Bool
+    let dismissesChat: Bool
+    let readsOrientation: Bool
+    let usesIdentifiersMatch: Bool
+    let trimsTradeId: Bool
+    let resignsComposer: Bool
+    let createsFreshTextField: Bool
+    let readsUserInfo: Bool
+    let storesHeight: Bool
+    let usesChatTextFieldOutlet: Bool
+    let schedulesTimer: Bool
+    let loadsAvatar: Bool
+    let changesComposerFrame: Bool
+    let changesChatScroll: Bool
+    let pageName: String?
+    let invokesEndEditing: Bool
+    let readsContentOffset: Bool
+    let readsContentSize: Bool
 }
 
 /// Avatar load for one chat row. A left URL is present only when chrome
