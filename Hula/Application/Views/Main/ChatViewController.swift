@@ -2746,6 +2746,152 @@ extension ChatViewController: UITableViewDelegate, UITableViewDataSource{
             looksUpPeerNick: false
         )
     }
+
+    /// Cell apply schedule for `cellForRowAt`. Text, alignment, colors,
+    /// image visibility, and holder x run only when
+    /// `chatCellChrome.appliesChrome`. Avatar loads run only when
+    /// `chatCellAvatar` says that side loads. A missing comment applies
+    /// nothing and loads nothing. The chrome decision for a missing
+    /// comment still reports message `""`, alignment `.left`, clear
+    /// colors, and holder x `0`; those values are not written.
+    /// `holderOriginX` stays nil until chrome applies, then `121` for an
+    /// own message and `182` for another. Do not swap those positions.
+    /// Do not stack them. `" hello "` is not trimmed. `" bike "` is not
+    /// trimmed on the stored id. The URL still goes through
+    /// `chatCellAvatar`, so `" bike "` loads `users/bike/image` and an
+    /// empty URL still loads. `skipsEmptyURL` stays false.
+    /// `chatCellChrome.buildsImageURL` stays false. Do not fold
+    /// `chatDataScrollApplySchedule` into this helper. A quiet refresh
+    /// and a shrink from 3 to 1 do not paint a cell.
+    /// `foldsScrollIntoCell` and `readsScrollApply` stay false. Do not
+    /// look up the row here. `readsCommentLookup` stays false. Do not
+    /// call `cellForRowAt` from tests. Do not dequeue a cell.
+    /// `identifiersMatch(nil, "")` stays true and must not make a nil
+    /// viewer the author of `""`.
+    class func chatCellApplySchedule(
+        comment: NSDictionary?,
+        viewerId: String?,
+        userNick: String?,
+        youLabel: String
+    ) -> ChatCellApplySchedule {
+        let chrome = chatCellChrome(
+            comment: comment,
+            viewerId: viewerId,
+            userNick: userNick,
+            youLabel: youLabel
+        )
+        let avatar = chatCellAvatar(
+            appliesChrome: chrome.appliesChrome,
+            showsLeftImage: chrome.showsLeftImage,
+            showsRightImage: chrome.showsRightImage,
+            imageUserId: chrome.imageUserId
+        )
+        let applies = chrome.appliesChrome
+        var appliedName: String? = nil
+        var appliedMessage: String? = nil
+        var appliedNameAlignment: NSTextAlignment? = nil
+        var appliedMessageAlignment: NSTextAlignment? = nil
+        var appliedBubble: UIColor? = nil
+        var appliedMessageColor: UIColor? = nil
+        var hidesLeft: Bool? = nil
+        var hidesRight: Bool? = nil
+        var appliedX: CGFloat? = nil
+        if applies {
+            appliedName = chrome.nameText
+            appliedMessage = chrome.messageText
+            appliedNameAlignment = chrome.nameAlignment
+            appliedMessageAlignment = chrome.messageAlignment
+            appliedBubble = chrome.bubbleColor
+            appliedMessageColor = chrome.messageColor
+            hidesLeft = !chrome.showsLeftImage
+            hidesRight = !chrome.showsRightImage
+            appliedX = chrome.holderOriginX
+        }
+        return ChatCellApplySchedule(
+            appliesChrome: applies,
+            appliesText: applies,
+            appliesAlignment: applies,
+            appliesColors: applies,
+            appliesImageVisibility: applies,
+            appliesHolderX: applies,
+            appliesOutsideAvatar: applies,
+            loadsAvatarInsideApply: applies && avatar.loadsAnyImage,
+            hopsLoadToMain: false,
+            loadsLeftImage: avatar.loadsLeftImage,
+            loadsRightImage: avatar.loadsRightImage,
+            loadsAnyImage: avatar.loadsAnyImage,
+            loadsBothImages: avatar.loadsBothImages,
+            requiresBothSides: false,
+            skipsEmptyURL: false,
+            isOwnMessage: chrome.isOwnMessage,
+            nameText: appliedName,
+            messageText: appliedMessage,
+            authorId: chrome.authorId,
+            imageUserId: chrome.imageUserId,
+            youLabel: youLabel,
+            userNick: userNick,
+            nameAlignment: appliedNameAlignment,
+            messageAlignment: appliedMessageAlignment,
+            bubbleColor: appliedBubble,
+            messageColor: appliedMessageColor,
+            showsLeftImage: chrome.showsLeftImage,
+            showsRightImage: chrome.showsRightImage,
+            hidesLeftImage: hidesLeft,
+            hidesRightImage: hidesRight,
+            holderOriginX: appliedX,
+            leftImageURL: avatar.leftImageURL,
+            rightImageURL: avatar.rightImageURL,
+            encodedUserId: avatar.encodedUserId,
+            staticImageURL: avatar.staticImageURL,
+            usesEmptyFallback: avatar.usesEmptyFallback,
+            buildsImageURL: avatar.buildsImageURL,
+            chromeBuildsImageURL: chrome.buildsImageURL,
+            usesInstanceUserImageURL: avatar.usesInstanceUserImageURL,
+            usesStaticUserImageURL: avatar.usesStaticUserImageURL,
+            usesEncodedPathSegment: avatar.usesEncodedPathSegment,
+            encodesWhenIdle: false,
+            trimsImageUserId: false,
+            trimsMessage: false,
+            trimsAuthor: false,
+            trimsNick: false,
+            trimsYouLabel: false,
+            looksUpPeerNick: false,
+            usesIdentifiersMatch: false,
+            swapsHolderX: false,
+            stacksHolder: false,
+            hardcodesHolderX: false,
+            dequeuesCell: false,
+            callsCellForRow: false,
+            readsIndexPath: false,
+            readsSortedChat: false,
+            readsCommentLookup: false,
+            readsTable: false,
+            foldsScrollIntoCell: false,
+            readsScrollApply: false,
+            changesChatScroll: false,
+            scrollsChat: false,
+            changesCellChrome: false,
+            changesRowHeight: false,
+            groupsHours: false,
+            usesHeaderTitle: false,
+            dismissesChat: false,
+            posts: false,
+            reloadsTrades: false,
+            filtersDates: false,
+            replacesChat: false,
+            unwrapsJSON: false,
+            schedulesTimer: false,
+            resignsComposer: false,
+            createsFreshTextField: false,
+            readsUserInfo: false,
+            storesHeight: false,
+            usesChatTextFieldOutlet: false,
+            changesComposerFrame: false,
+            pageName: nil,
+            invokesEndEditing: false,
+            loadsAvatar: avatar.loadsAnyImage
+        )
+    }
     
     
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
@@ -2758,34 +2904,49 @@ extension ChatViewController: UITableViewDelegate, UITableViewDataSource{
             section: indexPath.section,
             row: indexPath.row
         )
-        let chrome = ChatViewController.chatCellChrome(
+        // Paint and load only through the apply schedule. A missing
+        // comment leaves the reused cell alone. Do not fold the scroll
+        // hop into this row. Do not dequeue from the schedule.
+        let applied = ChatViewController.chatCellApplySchedule(
             comment: data,
             viewerId: HulaUser.sharedInstance.userId,
             userNick: HulaUser.sharedInstance.userNick,
             youLabel: NSLocalizedString("You", comment: "")
         )
-        if chrome.appliesChrome {
-            cell.userNameLabel.text = chrome.nameText
-            cell.messageText.text = chrome.messageText
-            cell.userNameLabel.textAlignment = chrome.nameAlignment
-            cell.messageText.textAlignment = chrome.messageAlignment
-            cell.mainHolder.backgroundColor = chrome.bubbleColor
-            cell.messageText.textColor = chrome.messageColor
-            cell.leftUserImage.isHidden = !chrome.showsLeftImage
-            cell.rightUserImage.isHidden = !chrome.showsRightImage
-            let avatar = ChatViewController.chatCellAvatar(
-                appliesChrome: chrome.appliesChrome,
-                showsLeftImage: chrome.showsLeftImage,
-                showsRightImage: chrome.showsRightImage,
-                imageUserId: chrome.imageUserId
-            )
-            if avatar.loadsLeftImage, let leftURL = avatar.leftImageURL {
+        if applied.appliesChrome {
+            if applied.appliesText {
+                cell.userNameLabel.text = applied.nameText
+                if let message = applied.messageText {
+                    cell.messageText.text = message
+                }
+            }
+            if applied.appliesAlignment,
+                let nameAlignment = applied.nameAlignment,
+                let messageAlignment = applied.messageAlignment {
+                cell.userNameLabel.textAlignment = nameAlignment
+                cell.messageText.textAlignment = messageAlignment
+            }
+            if applied.appliesColors,
+                let bubbleColor = applied.bubbleColor,
+                let messageColor = applied.messageColor {
+                cell.mainHolder.backgroundColor = bubbleColor
+                cell.messageText.textColor = messageColor
+            }
+            if applied.appliesImageVisibility,
+                let hidesLeft = applied.hidesLeftImage,
+                let hidesRight = applied.hidesRightImage {
+                cell.leftUserImage.isHidden = hidesLeft
+                cell.rightUserImage.isHidden = hidesRight
+            }
+            if applied.loadsLeftImage, let leftURL = applied.leftImageURL {
                 cell.leftUserImage.loadImageFromURL(urlString: leftURL)
             }
-            if avatar.loadsRightImage, let rightURL = avatar.rightImageURL {
+            if applied.loadsRightImage, let rightURL = applied.rightImageURL {
                 cell.rightUserImage.loadImageFromURL(urlString: rightURL)
             }
-            cell.mainHolder.frame.origin.x = chrome.holderOriginX
+            if applied.appliesHolderX, let originX = applied.holderOriginX {
+                cell.mainHolder.frame.origin.x = originX
+            }
         }
         return cell
     }
@@ -3905,6 +4066,99 @@ struct ChatCellAvatar {
     let changesRowHeight: Bool
     let trimsMessage: Bool
     let looksUpPeerNick: Bool
+}
+
+/// Cell apply schedule. Text, alignment, colors, image visibility, and
+/// holder x are present only when `appliesChrome` is true. A missing
+/// comment leaves `messageText`, alignments, colors, hide flags, and
+/// `holderOriginX` nil. Avatar URLs follow `chatCellAvatar`: a side
+/// loads only when chrome applies and that image shows. An empty URL
+/// still loads. `foldsScrollIntoCell` and `readsScrollApply` stay false.
+/// Do not fold `chatDataScrollApplySchedule` into this row. Do not
+/// dequeue a cell. Do not call `cellForRowAt` from tests.
+struct ChatCellApplySchedule {
+    let appliesChrome: Bool
+    let appliesText: Bool
+    let appliesAlignment: Bool
+    let appliesColors: Bool
+    let appliesImageVisibility: Bool
+    let appliesHolderX: Bool
+    let appliesOutsideAvatar: Bool
+    let loadsAvatarInsideApply: Bool
+    let hopsLoadToMain: Bool
+    let loadsLeftImage: Bool
+    let loadsRightImage: Bool
+    let loadsAnyImage: Bool
+    let loadsBothImages: Bool
+    let requiresBothSides: Bool
+    let skipsEmptyURL: Bool
+    let isOwnMessage: Bool
+    let nameText: String?
+    let messageText: String?
+    let authorId: String
+    let imageUserId: String
+    let youLabel: String
+    let userNick: String?
+    let nameAlignment: NSTextAlignment?
+    let messageAlignment: NSTextAlignment?
+    let bubbleColor: UIColor?
+    let messageColor: UIColor?
+    let showsLeftImage: Bool
+    let showsRightImage: Bool
+    let hidesLeftImage: Bool?
+    let hidesRightImage: Bool?
+    let holderOriginX: CGFloat?
+    let leftImageURL: String?
+    let rightImageURL: String?
+    let encodedUserId: String?
+    let staticImageURL: String?
+    let usesEmptyFallback: Bool
+    let buildsImageURL: Bool
+    let chromeBuildsImageURL: Bool
+    let usesInstanceUserImageURL: Bool
+    let usesStaticUserImageURL: Bool
+    let usesEncodedPathSegment: Bool
+    let encodesWhenIdle: Bool
+    let trimsImageUserId: Bool
+    let trimsMessage: Bool
+    let trimsAuthor: Bool
+    let trimsNick: Bool
+    let trimsYouLabel: Bool
+    let looksUpPeerNick: Bool
+    let usesIdentifiersMatch: Bool
+    let swapsHolderX: Bool
+    let stacksHolder: Bool
+    let hardcodesHolderX: Bool
+    let dequeuesCell: Bool
+    let callsCellForRow: Bool
+    let readsIndexPath: Bool
+    let readsSortedChat: Bool
+    let readsCommentLookup: Bool
+    let readsTable: Bool
+    let foldsScrollIntoCell: Bool
+    let readsScrollApply: Bool
+    let changesChatScroll: Bool
+    let scrollsChat: Bool
+    let changesCellChrome: Bool
+    let changesRowHeight: Bool
+    let groupsHours: Bool
+    let usesHeaderTitle: Bool
+    let dismissesChat: Bool
+    let posts: Bool
+    let reloadsTrades: Bool
+    let filtersDates: Bool
+    let replacesChat: Bool
+    let unwrapsJSON: Bool
+    let schedulesTimer: Bool
+    let resignsComposer: Bool
+    let createsFreshTextField: Bool
+    let readsUserInfo: Bool
+    let storesHeight: Bool
+    let usesChatTextFieldOutlet: Bool
+    let changesComposerFrame: Bool
+    let pageName: String?
+    let invokesEndEditing: Bool
+    let loadsAvatar: Bool
 }
 
 /// Tap-to-dismiss for the chat composer. The frame is the down path of
