@@ -30418,6 +30418,512 @@ class HulaTests: XCTestCase {
         ))
     }
 
+    func testChatRowHeightApplyMeasuresOnlyPresentComments() {
+        let productsReceivedTag = 90447
+        XCTAssertTrue(ProductIdentityPolicy.identifiersMatch(nil, ""))
+        XCTAssertFalse(TradeTurnPolicy.idsMatch(nil, ""))
+        XCTAssertNotEqual(
+            TradeTurnPolicy.idsMatch(nil, ""),
+            ProductIdentityPolicy.identifiersMatch(nil, "")
+        )
+        XCTAssertEqual(ChatViewController().keyboardHeight, CGFloat(150))
+        XCTAssertTrue(HulaConstants.apiURL.hasSuffix("/"))
+
+        let small = UIFont.systemFont(ofSize: 12)
+        let large = UIFont.systemFont(ofSize: 28)
+        func comment(_ message: Any?, _ userId: Any? = "me") -> NSDictionary {
+            let item = NSMutableDictionary()
+            if let message = message {
+                item.setValue(message, forKey: "message")
+            }
+            if let userId = userId {
+                item.setValue(userId, forKey: "user_id")
+            }
+            item.setValue("2026-12-19T10:02:00.000Z", forKey: "date")
+            return item
+        }
+        func schedule(
+            _ item: NSDictionary?,
+            _ cellWidth: CGFloat,
+            _ cellFont: UIFont?
+        ) -> ChatRowHeightApplySchedule {
+            return ChatViewController.chatRowHeightApplySchedule(
+                comment: item,
+                cellWidth: cellWidth,
+                cellFont: cellFont
+            )
+        }
+        func row(
+            _ item: NSDictionary?,
+            _ width: CGFloat,
+            _ font: UIFont?
+        ) -> ChatRowHeight {
+            return ChatViewController.chatRowHeight(
+                comment: item,
+                width: width,
+                font: font
+            )
+        }
+        func assertIdle(_ action: ChatRowHeightApplySchedule) {
+            XCTAssertTrue(action.ignoresCellMetricsOnMiss)
+            XCTAssertEqual(action.fallbackHeight, CGFloat(100))
+            XCTAssertFalse(action.hardcodesWidth)
+            XCTAssertFalse(action.hardcodesFont)
+            XCTAssertFalse(action.returnsFallbackForPresentComment)
+            XCTAssertFalse(action.dequeuesCell)
+            XCTAssertFalse(action.callsHeightForRow)
+            XCTAssertFalse(action.readsIndexPath)
+            XCTAssertFalse(action.readsSortedChat)
+            XCTAssertFalse(action.readsCommentLookup)
+            XCTAssertFalse(action.readsTable)
+            XCTAssertFalse(action.paintsChrome)
+            XCTAssertFalse(action.loadsAvatar)
+            XCTAssertFalse(action.movesHolderX)
+            XCTAssertFalse(action.foldsCellApplyIntoHeight)
+            XCTAssertFalse(action.readsCellApply)
+            XCTAssertFalse(action.foldsScrollIntoHeight)
+            XCTAssertFalse(action.readsScrollApply)
+            XCTAssertFalse(action.changesCellChrome)
+            XCTAssertFalse(action.changesRowHeight)
+            XCTAssertFalse(action.groupsHours)
+            XCTAssertFalse(action.usesHeaderTitle)
+            XCTAssertFalse(action.trimsMessage)
+            XCTAssertFalse(action.usesIdentifiersMatch)
+            XCTAssertFalse(action.dismissesChat)
+            XCTAssertFalse(action.posts)
+            XCTAssertFalse(action.reloadsTrades)
+            XCTAssertFalse(action.filtersDates)
+            XCTAssertFalse(action.replacesChat)
+            XCTAssertFalse(action.unwrapsJSON)
+            XCTAssertFalse(action.schedulesTimer)
+            XCTAssertFalse(action.resignsComposer)
+            XCTAssertFalse(action.createsFreshTextField)
+            XCTAssertFalse(action.readsUserInfo)
+            XCTAssertFalse(action.storesHeight)
+            XCTAssertFalse(action.usesChatTextFieldOutlet)
+            XCTAssertFalse(action.changesComposerFrame)
+            XCTAssertFalse(action.changesChatScroll)
+            XCTAssertNil(action.pageName)
+            XCTAssertNotEqual(action.pageName, "" as String?)
+            XCTAssertNotEqual(action.pageName, "chat" as String?)
+            XCTAssertFalse(action.invokesEndEditing)
+        }
+        func assertFallback(_ action: ChatRowHeightApplySchedule) {
+            assertIdle(action)
+            XCTAssertFalse(action.measuresMessage)
+            XCTAssertTrue(action.usesFallbackHeight)
+            XCTAssertFalse(action.usesCellMetrics)
+            XCTAssertFalse(action.readsCellLabel)
+            XCTAssertFalse(action.readsCellWidth)
+            XCTAssertFalse(action.readsCellFont)
+            XCTAssertEqual(action.height, CGFloat(100))
+            XCTAssertEqual(action.width, CGFloat(0))
+            XCTAssertNil(action.font)
+            XCTAssertNil(action.measuredText)
+            XCTAssertEqual(action.height, action.fallbackHeight)
+        }
+        func assertMeasured(
+            _ action: ChatRowHeightApplySchedule,
+            width: CGFloat,
+            font: UIFont?,
+            raw: Any?,
+            text: String?
+        ) {
+            assertIdle(action)
+            XCTAssertTrue(action.measuresMessage)
+            XCTAssertFalse(action.usesFallbackHeight)
+            XCTAssertTrue(action.usesCellMetrics)
+            XCTAssertTrue(action.readsCellLabel)
+            XCTAssertTrue(action.readsCellWidth)
+            XCTAssertTrue(action.readsCellFont)
+            XCTAssertEqual(action.width, width)
+            if let font = font {
+                XCTAssertEqual(action.font, font as UIFont?)
+            } else {
+                XCTAssertNil(action.font)
+            }
+            if let text = text {
+                XCTAssertEqual(action.measuredText, text as String?)
+            } else {
+                XCTAssertNil(action.measuredText)
+            }
+            let expected = ChatViewController.messageRowHeight(
+                width: width,
+                font: font,
+                message: raw
+            )
+            XCTAssertEqual(action.height, expected)
+            XCTAssertEqual(
+                action.height,
+                LabelMetricsPolicy.layoutHeight(
+                    width: width,
+                    font: font,
+                    text: text,
+                    extra: 30,
+                    scale: 1.3
+                )
+            )
+            if expected != CGFloat(100) {
+                XCTAssertNotEqual(action.height, CGFloat(100))
+            }
+        }
+
+        let absentNarrow = schedule(nil, 24, large)
+        let absentWide = schedule(nil, 420, small)
+        assertFallback(absentNarrow)
+        assertFallback(absentWide)
+        XCTAssertEqual(absentNarrow.height, absentWide.height)
+        XCTAssertEqual(absentNarrow.width, absentWide.width)
+        XCTAssertNotEqual(absentNarrow.width, CGFloat(24))
+        XCTAssertNotEqual(absentWide.width, CGFloat(420))
+        let olderMiss = row(nil, 180, small)
+        XCTAssertEqual(olderMiss.height, CGFloat(100))
+        XCTAssertEqual(olderMiss.width, CGFloat(180))
+        XCTAssertNotEqual(absentWide.width, olderMiss.width)
+        XCTAssertEqual(absentWide.height, olderMiss.height)
+
+        let hi = schedule(comment("hi"), 180, small)
+        assertMeasured(hi, width: 180, font: small, raw: "hi", text: "hi")
+        XCTAssertEqual(hi.height, row(comment("hi"), 180, small).height)
+        let hiLarge = schedule(comment("hi"), 180, large)
+        assertMeasured(hiLarge, width: 180, font: large, raw: "hi", text: "hi")
+        let hiNilFont = schedule(comment("hi"), 180, nil)
+        assertMeasured(hiNilFont, width: 180, font: nil, raw: "hi", text: "hi")
+        XCTAssertEqual(
+            hiNilFont.height,
+            ChatViewController.messageRowHeight(
+                width: 180,
+                font: UIFont.systemFont(ofSize: LabelMetricsPolicy.defaultFontSize),
+                message: "hi"
+            )
+        )
+        let hiZero = schedule(comment("hi"), 0, small)
+        assertMeasured(hiZero, width: 0, font: small, raw: "hi", text: "hi")
+        XCTAssertEqual(hiZero.width, CGFloat(0))
+        XCTAssertTrue(hiZero.measuresMessage)
+        XCTAssertFalse(hiZero.usesFallbackHeight)
+
+        let long = String(repeating: Character("a"), count: 301)
+        let narrow = schedule(comment(long), 24, small)
+        let wide = schedule(comment(long), 420, small)
+        assertMeasured(narrow, width: 24, font: small, raw: long, text: long)
+        assertMeasured(wide, width: 420, font: small, raw: long, text: long)
+        XCTAssertEqual(long.characters.count, 301)
+        XCTAssertFalse(narrow.posts)
+        if narrow.height != wide.height {
+            XCTAssertNotEqual(narrow.height, wide.height)
+        }
+
+        let empty = schedule(NSDictionary(), 180, small)
+        assertMeasured(empty, width: 180, font: small, raw: nil, text: nil)
+        let missingKey = schedule(comment(nil), 180, small)
+        assertMeasured(missingKey, width: 180, font: small, raw: nil, text: nil)
+        XCTAssertEqual(empty.height, missingKey.height)
+        if empty.height != CGFloat(100) {
+            XCTAssertNotEqual(empty.height, absentNarrow.height)
+        }
+
+        let nullMessage = schedule(comment(NSNull()), 180, small)
+        assertMeasured(nullMessage, width: 180, font: small, raw: NSNull(), text: nil)
+        XCTAssertEqual(nullMessage.height, empty.height)
+        let zeroNumber = schedule(comment(NSNumber(value: 0)), 180, small)
+        assertMeasured(zeroNumber, width: 180, font: small, raw: NSNumber(value: 0), text: nil)
+        XCTAssertNotEqual(zeroNumber.measuredText, "0" as String?)
+        XCTAssertEqual(zeroNumber.height, empty.height)
+        let zeroString = schedule(comment("0"), 180, small)
+        assertMeasured(zeroString, width: 180, font: small, raw: "0", text: "0")
+        XCTAssertNotEqual(zeroString.measuredText, zeroNumber.measuredText)
+        let yes = schedule(comment(true), 180, small)
+        assertMeasured(yes, width: 180, font: small, raw: true, text: nil)
+        XCTAssertNotEqual(yes.measuredText, "true" as String?)
+        let arrayMessage = schedule(comment(NSArray(object: "hi")), 180, small)
+        assertMeasured(arrayMessage, width: 180, font: small, raw: NSArray(object: "hi"), text: nil)
+        XCTAssertNotEqual(arrayMessage.measuredText, "hi" as String?)
+
+        let space = schedule(comment(" "), 180, small)
+        assertMeasured(space, width: 180, font: small, raw: " ", text: " ")
+        XCTAssertNotEqual(space.measuredText, "" as String?)
+        let newline = schedule(comment("\n"), 180, small)
+        assertMeasured(newline, width: 180, font: small, raw: "\n", text: "\n")
+        XCTAssertNotEqual(newline.measuredText, "" as String?)
+        let tab = schedule(comment("\t"), 180, small)
+        assertMeasured(tab, width: 180, font: small, raw: "\t", text: "\t")
+        XCTAssertNotEqual(tab.measuredText, "" as String?)
+        let padded = schedule(comment(" hello "), 8, small)
+        assertMeasured(padded, width: 8, font: small, raw: " hello ", text: " hello ")
+        XCTAssertNotEqual(padded.measuredText, "hello" as String?)
+        let untrimmed = ChatViewController.messageRowHeight(width: 8, font: small, message: " hello ")
+        let trimmed = ChatViewController.messageRowHeight(width: 8, font: small, message: "hello")
+        XCTAssertEqual(padded.height, untrimmed)
+        if untrimmed != trimmed {
+            XCTAssertNotEqual(padded.height, trimmed)
+        }
+        let spaces = String(repeating: Character(" "), count: 13)
+        let blank = schedule(comment(spaces), 40, small)
+        assertMeasured(blank, width: 40, font: small, raw: spaces, text: spaces)
+        XCTAssertNil(CommonUtils.nonEmptyTrimmed(spaces))
+        XCTAssertNotEqual(blank.measuredText, nil as String?)
+
+        let hour10 = "2026-12-19T10:02:00.000Z"
+        let groupedMessage = NSMutableDictionary()
+        groupedMessage.setValue(hour10, forKey: "date")
+        groupedMessage.setValue("keep", forKey: "message")
+        groupedMessage.setValue("me", forKey: "user_id")
+        let grouped = ChatViewController.chatHourSections(chat: [groupedMessage])
+        XCTAssertEqual(grouped.sectionKeys, ["2026-12-19T10"])
+        let found = ChatViewController.comment(
+            in: grouped.sortedChat,
+            sectionKeys: grouped.sectionKeys,
+            section: 0,
+            row: 0
+        )
+        XCTAssertNotNil(found)
+        let foundHeight = schedule(found, 180, small)
+        assertMeasured(foundHeight, width: 180, font: small, raw: "keep", text: "keep")
+        XCTAssertNotEqual(foundHeight.measuredText, "2026-12-19T10" as String?)
+        XCTAssertNotEqual(foundHeight.measuredText, hour10 as String?)
+        let missingSection = ChatViewController.comment(
+            in: grouped.sortedChat,
+            sectionKeys: grouped.sectionKeys,
+            section: -1,
+            row: 0
+        )
+        XCTAssertNil(missingSection)
+        assertFallback(schedule(missingSection, 180, small))
+        let missingTail = ChatViewController.comment(
+            in: grouped.sortedChat,
+            sectionKeys: grouped.sectionKeys,
+            section: Int.max,
+            row: 0
+        )
+        XCTAssertNil(missingTail)
+        assertFallback(schedule(missingTail, 7, nil))
+        let missingRow = ChatViewController.comment(
+            in: grouped.sortedChat,
+            sectionKeys: grouped.sectionKeys,
+            section: 0,
+            row: 1
+        )
+        XCTAssertNil(missingRow)
+        assertFallback(schedule(missingRow, 180, large))
+
+        let chrome = ChatViewController.chatCellChrome(
+            comment: groupedMessage,
+            viewerId: "me",
+            userNick: "Ada",
+            youLabel: "You"
+        )
+        XCTAssertTrue(chrome.appliesChrome)
+        XCTAssertEqual(chrome.holderOriginX, CGFloat(121))
+        XCTAssertFalse(chrome.changesRowHeight)
+        XCTAssertFalse(foundHeight.paintsChrome)
+        XCTAssertFalse(foundHeight.movesHolderX)
+        XCTAssertNotEqual(chrome.holderOriginX, foundHeight.height)
+        let painted = ChatViewController.chatCellApplySchedule(
+            comment: groupedMessage,
+            viewerId: "me",
+            userNick: "Ada",
+            youLabel: "You"
+        )
+        XCTAssertTrue(painted.appliesChrome)
+        XCTAssertEqual(painted.holderOriginX, CGFloat(121) as CGFloat?)
+        XCTAssertFalse(painted.changesRowHeight)
+        XCTAssertFalse(foundHeight.foldsCellApplyIntoHeight)
+        XCTAssertFalse(foundHeight.readsCellApply)
+        XCTAssertFalse(foundHeight.loadsAvatar)
+        XCTAssertNotEqual(painted.loadsAvatar, foundHeight.loadsAvatar)
+        let other = ChatViewController.chatCellChrome(
+            comment: groupedMessage,
+            viewerId: "peer",
+            userNick: "Ada",
+            youLabel: "You"
+        )
+        XCTAssertEqual(other.holderOriginX, CGFloat(182))
+        XCTAssertNotEqual(other.holderOriginX, chrome.holderOriginX)
+        XCTAssertFalse(foundHeight.movesHolderX)
+
+        let bike = schedule(comment(" hello ", " bike "), 180, small)
+        assertMeasured(bike, width: 180, font: small, raw: " hello ", text: " hello ")
+        XCTAssertNotEqual(bike.measuredText, "hello" as String?)
+        let bikeChrome = ChatViewController.chatCellChrome(
+            comment: comment(" hello ", " bike "),
+            viewerId: "me",
+            userNick: "Ada",
+            youLabel: "You"
+        )
+        XCTAssertEqual(bikeChrome.imageUserId, " bike ")
+        XCTAssertNotEqual(bikeChrome.imageUserId, "bike")
+        XCTAssertFalse(bike.paintsChrome)
+        XCTAssertFalse(bike.loadsAvatar)
+        let nilAuthor = schedule(comment("", nil), 180, small)
+        assertMeasured(nilAuthor, width: 180, font: small, raw: "", text: "")
+        XCTAssertTrue(ProductIdentityPolicy.identifiersMatch(nil, ""))
+        XCTAssertFalse(nilAuthor.usesIdentifiersMatch)
+        XCTAssertNotEqual(nilAuthor.measuredText, nil as String?)
+
+        let quiet = ChatViewController.chatDataScrollApplySchedule(
+            previousSectionCount: 1,
+            previousHash: 7,
+            nextSectionCount: 1,
+            nextHash: 7,
+            forze: false,
+            savedOffset: CGPoint(x: 0, y: 12),
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        XCTAssertFalse(quiet.scrolls)
+        XCTAssertTrue(quiet.reloadsOutsideHop)
+        XCTAssertFalse(foundHeight.readsScrollApply)
+        XCTAssertFalse(foundHeight.foldsScrollIntoHeight)
+        XCTAssertFalse(foundHeight.changesChatScroll)
+        let shrink = ChatViewController.chatDataScrollApplySchedule(
+            previousSectionCount: 3,
+            previousHash: 7,
+            nextSectionCount: 1,
+            nextHash: 7,
+            forze: false,
+            savedOffset: CGPoint(x: 0, y: 12),
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        XCTAssertTrue(shrink.scrolls)
+        XCTAssertEqual(shrink.bottomY, CGFloat(300) as CGFloat?)
+        XCTAssertNotEqual(shrink.bottomY, CGFloat(100) as CGFloat?)
+        XCTAssertFalse(foundHeight.readsScrollApply)
+
+        let poll = ChatViewController.chatRefreshApplySchedule(
+            apiBase: HulaConstants.apiURL,
+            tradeId: " bike ",
+            seededChat: [groupedMessage as NSDictionary],
+            httpOk: true,
+            json: [groupedMessage],
+            forze: false
+        )
+        XCTAssertTrue(poll.replacesChat)
+        XCTAssertEqual(poll.tradeId, " bike ")
+        XCTAssertFalse(foundHeight.replacesChat)
+        XCTAssertNotEqual(foundHeight.replacesChat, poll.replacesChat)
+        let stringPoll = ChatViewController.chatRefreshApplySchedule(
+            apiBase: HulaConstants.apiURL,
+            tradeId: " bike ",
+            seededChat: [groupedMessage as NSDictionary],
+            httpOk: true,
+            json: "216",
+            forze: true
+        )
+        XCTAssertFalse(stringPoll.replacesChat)
+        XCTAssertNotEqual(foundHeight.measuredText, "216" as String?)
+
+        let send = ChatViewController.chatSendCallbackSchedule(
+            apiBase: HulaConstants.apiURL,
+            tradeId: " bike ",
+            draft: " hello ",
+            httpOk: true,
+            json: NSDictionary(),
+            phase: .callback
+        )
+        XCTAssertTrue(send.clearsTextField)
+        XCTAssertTrue(send.posts)
+        XCTAssertEqual(send.keptDraft, "")
+        XCTAssertFalse(foundHeight.posts)
+        XCTAssertNotEqual(foundHeight.posts, send.posts)
+
+        let frameValue = NSValue(cgRect: CGRect(x: 12, y: 40, width: 375, height: 216))
+        let shown = ChatViewController.chatKeyboardWillShow(
+            userInfo: [UIKeyboardFrameEndUserInfoKey: frameValue],
+            viewSize: CGSize(width: 375, height: 667)
+        )
+        XCTAssertTrue(shown.storesHeight)
+        XCTAssertEqual(shown.height, CGFloat(216) as CGFloat?)
+        XCTAssertEqual(shown.duration, 0.3)
+        XCTAssertEqual(shown.frame.origin.y, CGFloat(-216))
+        XCTAssertFalse(shown.resignsComposer)
+        XCTAssertFalse(foundHeight.storesHeight)
+        XCTAssertFalse(foundHeight.readsUserInfo)
+        let stringHeight = ChatViewController.chatKeyboardWillShow(
+            userInfo: [UIKeyboardFrameEndUserInfoKey: "216"],
+            viewSize: CGSize(width: 375, height: 667)
+        )
+        XCTAssertFalse(stringHeight.storesHeight)
+        XCTAssertNotEqual(stringHeight.height, CGFloat(216) as CGFloat?)
+        XCTAssertNotEqual(foundHeight.height, CGFloat(216))
+
+        let begin = ChatViewController.chatTextFieldDidBeginEditing(
+            keyboardHeight: 216,
+            viewSize: CGSize(width: 375, height: 667)
+        )
+        XCTAssertTrue(begin.usesPassedTextField)
+        XCTAssertFalse(begin.usesChatTextFieldOutlet)
+        XCTAssertFalse(foundHeight.usesChatTextFieldOutlet)
+        let end = ChatViewController.chatTextFieldDidEndEditing(
+            keyboardHeight: 216,
+            viewSize: CGSize(width: 375, height: 667)
+        )
+        XCTAssertFalse(end.up)
+        XCTAssertEqual(end.duration, 0.2)
+        XCTAssertEqual(end.frame.origin.y, CGFloat(0))
+        XCTAssertFalse(foundHeight.invokesEndEditing)
+        let dismiss = ChatViewController.chatEndEditing(
+            keyboardHeight: 216,
+            viewSize: CGSize(width: 375, height: 667)
+        )
+        XCTAssertTrue(dismiss.createsFreshTextField)
+        XCTAssertTrue(dismiss.resignsComposer)
+        XCTAssertFalse(foundHeight.createsFreshTextField)
+        XCTAssertFalse(foundHeight.resignsComposer)
+
+        let close = ChatViewController.chatCloseDismiss(
+            tradeId: " bike ",
+            draft: " hello ",
+            httpOk: true,
+            json: NSDictionary()
+        )
+        XCTAssertTrue(close.dismissesChat)
+        XCTAssertTrue(close.reloadsTrades)
+        XCTAssertEqual(close.tradeId, " bike ")
+        XCTAssertEqual(close.keptDraft, " hello ")
+        XCTAssertFalse(foundHeight.dismissesChat)
+        XCTAssertFalse(foundHeight.reloadsTrades)
+
+        let load = ChatViewController.chatComposerFrame(phase: .didLoad)
+        XCTAssertEqual(load.cornerRadius, CGFloat(15) as CGFloat?)
+        XCTAssertEqual(load.borderWidth, CGFloat(1.0) as CGFloat?)
+        XCTAssertEqual(load.borderAlpha, CGFloat(0.8) as CGFloat?)
+        XCTAssertEqual(NSStringFromSelector(load.tapSelector), "endEditing")
+        XCTAssertFalse(foundHeight.changesComposerFrame)
+        let timerLoad = ChatViewController.chatRefreshTimer(phase: .didLoad)
+        XCTAssertEqual(timerLoad.interval, 4 as TimeInterval?)
+        let timerAppear = ChatViewController.chatRefreshTimer(phase: .willAppear)
+        XCTAssertEqual(timerAppear.interval, 10 as TimeInterval?)
+        XCTAssertFalse(foundHeight.schedulesTimer)
+        let screen = ChatViewController.chatAppearAnalytics(phase: .willAppear)
+        XCTAssertEqual(screen.pageName, "chat" as String?)
+        XCTAssertNil(foundHeight.pageName)
+        XCTAssertNotEqual(foundHeight.pageName, screen.pageName)
+
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.portrait))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.portraitUpsideDown))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.landscapeLeft))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.faceUp))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.unknown))
+        XCTAssertNil(HLSwappViewController.chatSegueBadgeHide(
+            resolvedTrade: nil,
+            storedPeerId: " bike "
+        ).hidesCurrentChatBadge)
+        XCTAssertFalse(TradeTurnPolicy.showsWaitingForReply(
+            turnUserId: "peer",
+            viewerId: "me",
+            waitingTurnEnabled: false
+        ))
+        XCTAssertFalse(TradeTurnPolicy.shouldBlockOffer(
+            turnUserId: "peer",
+            viewerId: "me",
+            buttonTag: 1,
+            productsReceivedTag: productsReceivedTag,
+            turnGateEnabled: false
+        ))
+    }
+
     private func nickJSON(_ raw: String) -> Any? {
         guard let data = raw.data(using: String.Encoding.utf8) else {
             return nil

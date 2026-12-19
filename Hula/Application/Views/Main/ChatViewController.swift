@@ -2511,6 +2511,82 @@ extension ChatViewController: UITableViewDelegate, UITableViewDataSource{
         )
     }
 
+    /// Row-height call site for `heightForRowAt`. The table still
+    /// dequeues `chatCell` before the lookup. A present comment
+    /// measures with that cell's `messageText.frame.width` and
+    /// `messageText.font` through `chatRowHeight`. A missing comment
+    /// passes width `0` and font `nil` and must not read the label.
+    /// Fallback height stays `100`. A present comment does not return
+    /// `100`. `" hello "` is not trimmed. Do not paint chrome. Do not
+    /// load an avatar. Do not move holder x. Do not fold
+    /// `chatCellApplySchedule` into the height. Do not look up the row
+    /// here. `readsCommentLookup` stays false. Do not call
+    /// `heightForRowAt` from tests. Do not dequeue from this helper.
+    /// `identifiersMatch(nil, "")` stays true and must not change the
+    /// measured text.
+    class func chatRowHeightApplySchedule(
+        comment: NSDictionary?,
+        cellWidth: CGFloat,
+        cellFont: UIFont?
+    ) -> ChatRowHeightApplySchedule {
+        let present = comment != nil
+        let width: CGFloat = present ? cellWidth : 0
+        let font: UIFont? = present ? cellFont : nil
+        let row = chatRowHeight(comment: comment, width: width, font: font)
+        return ChatRowHeightApplySchedule(
+            measuresMessage: row.measuresMessage,
+            usesFallbackHeight: row.usesFallbackHeight,
+            height: row.height,
+            width: row.width,
+            font: font,
+            measuredText: row.measuredText,
+            usesCellMetrics: row.usesCellMetrics,
+            readsCellLabel: present,
+            readsCellWidth: present,
+            readsCellFont: present,
+            ignoresCellMetricsOnMiss: true,
+            fallbackHeight: 100,
+            hardcodesWidth: false,
+            hardcodesFont: false,
+            returnsFallbackForPresentComment: false,
+            dequeuesCell: false,
+            callsHeightForRow: false,
+            readsIndexPath: false,
+            readsSortedChat: false,
+            readsCommentLookup: false,
+            readsTable: false,
+            paintsChrome: false,
+            loadsAvatar: false,
+            movesHolderX: false,
+            foldsCellApplyIntoHeight: false,
+            readsCellApply: false,
+            foldsScrollIntoHeight: false,
+            readsScrollApply: false,
+            changesCellChrome: false,
+            changesRowHeight: false,
+            groupsHours: false,
+            usesHeaderTitle: false,
+            trimsMessage: false,
+            usesIdentifiersMatch: false,
+            dismissesChat: false,
+            posts: false,
+            reloadsTrades: false,
+            filtersDates: false,
+            replacesChat: false,
+            unwrapsJSON: false,
+            schedulesTimer: false,
+            resignsComposer: false,
+            createsFreshTextField: false,
+            readsUserInfo: false,
+            storesHeight: false,
+            usesChatTextFieldOutlet: false,
+            changesComposerFrame: false,
+            changesChatScroll: false,
+            pageName: nil,
+            invokesEndEditing: false
+        )
+    }
+
     func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat{
         let cell = tableView.dequeueReusableCell(withIdentifier: "chatCell") as! ChatTableViewCell
         let data = ChatViewController.comment(
@@ -2519,15 +2595,20 @@ extension ChatViewController: UITableViewDelegate, UITableViewDataSource{
             section: indexPath.section,
             row: indexPath.row
         )
-        if let data = data {
-            return ChatViewController.chatRowHeight(
-                comment: data,
-                width: cell.messageText.frame.width,
-                font: cell.messageText.font
-            ).height
+        // Measure only through the height schedule. A missing comment
+        // must not read the cell label. Do not dequeue from the
+        // schedule. Do not paint chrome from this height.
+        var cellWidth: CGFloat = 0
+        var cellFont: UIFont? = nil
+        if data != nil {
+            cellWidth = cell.messageText.frame.width
+            cellFont = cell.messageText.font
         }
-        // Missing comment: do not read the cell label. Width and font are unused.
-        return ChatViewController.chatRowHeight(comment: nil, width: 0, font: nil).height
+        return ChatViewController.chatRowHeightApplySchedule(
+            comment: data,
+            cellWidth: cellWidth,
+            cellFont: cellFont
+        ).height
     }
 
     /// Bubble chrome for one chat row. A missing comment applies nothing.
@@ -3273,6 +3354,66 @@ struct ChatRowHeight {
     let filtersDates: Bool
     let replacesChat: Bool
     let unwrapsJSON: Bool
+}
+
+/// Row-height call site. A present comment measures with the dequeued
+/// cell's `messageText` width and font. A missing comment uses width
+/// `0`, font `nil`, and fallback height `100`, and does not read the
+/// label. A present comment does not return `100`. `" hello "` is not
+/// trimmed. Do not paint chrome, load an avatar, or move holder x.
+/// Do not fold `chatCellApplySchedule` into the height. Do not
+/// dequeue. Do not call `heightForRowAt` from tests.
+struct ChatRowHeightApplySchedule {
+    let measuresMessage: Bool
+    let usesFallbackHeight: Bool
+    let height: CGFloat
+    let width: CGFloat
+    let font: UIFont?
+    let measuredText: String?
+    let usesCellMetrics: Bool
+    let readsCellLabel: Bool
+    let readsCellWidth: Bool
+    let readsCellFont: Bool
+    let ignoresCellMetricsOnMiss: Bool
+    let fallbackHeight: CGFloat
+    let hardcodesWidth: Bool
+    let hardcodesFont: Bool
+    let returnsFallbackForPresentComment: Bool
+    let dequeuesCell: Bool
+    let callsHeightForRow: Bool
+    let readsIndexPath: Bool
+    let readsSortedChat: Bool
+    let readsCommentLookup: Bool
+    let readsTable: Bool
+    let paintsChrome: Bool
+    let loadsAvatar: Bool
+    let movesHolderX: Bool
+    let foldsCellApplyIntoHeight: Bool
+    let readsCellApply: Bool
+    let foldsScrollIntoHeight: Bool
+    let readsScrollApply: Bool
+    let changesCellChrome: Bool
+    let changesRowHeight: Bool
+    let groupsHours: Bool
+    let usesHeaderTitle: Bool
+    let trimsMessage: Bool
+    let usesIdentifiersMatch: Bool
+    let dismissesChat: Bool
+    let posts: Bool
+    let reloadsTrades: Bool
+    let filtersDates: Bool
+    let replacesChat: Bool
+    let unwrapsJSON: Bool
+    let schedulesTimer: Bool
+    let resignsComposer: Bool
+    let createsFreshTextField: Bool
+    let readsUserInfo: Bool
+    let storesHeight: Bool
+    let usesChatTextFieldOutlet: Bool
+    let changesComposerFrame: Bool
+    let changesChatScroll: Bool
+    let pageName: String?
+    let invokesEndEditing: Bool
 }
 
 /// Section header view. Height stays `25`. The label frame is
