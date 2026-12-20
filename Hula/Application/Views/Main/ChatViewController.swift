@@ -2350,11 +2350,141 @@ extension ChatViewController: UITextFieldDelegate{
 }
 
 extension ChatViewController: UITableViewDelegate, UITableViewDataSource{
+    /// Section count call site. `numberOfSections` stays
+    /// `sectionKeys.count`. Do not count comments. Do not count
+    /// `sortedChat` keys. Extra dictionary keys that are not in
+    /// `sectionKeys` do not add a section. Duplicate keys still count
+    /// as separate sections. Do not trim a key. Do not call
+    /// `numberOfSections` from tests. Do not load the chat table.
+    class func chatSectionCountApplySchedule(
+        sectionKeys: [String]
+    ) -> ChatSectionCountApplySchedule {
+        return ChatSectionCountApplySchedule(
+            count: sectionKeys.count,
+            readsSectionKeys: true,
+            readsSortedChat: false,
+            countsComments: false,
+            uniqueKeys: false,
+            clampsCount: false,
+            trimsKey: false,
+            callsNumberOfSections: false,
+            callsNumberOfRows: false,
+            readsTable: false,
+            readsIndexPath: false,
+            measuresHeight: false,
+            paintsChrome: false,
+            loadsAvatar: false,
+            movesHolderX: false,
+            foldsHeightIntoCount: false,
+            readsHeightApply: false,
+            foldsCellApplyIntoCount: false,
+            readsCellApply: false,
+            foldsScrollIntoCount: false,
+            readsScrollApply: false,
+            usesHeaderTitle: false,
+            groupsHours: false,
+            usesIdentifiersMatch: false,
+            dismissesChat: false,
+            posts: false,
+            reloadsTrades: false,
+            filtersDates: false,
+            replacesChat: false,
+            unwrapsJSON: false,
+            schedulesTimer: false,
+            resignsComposer: false,
+            createsFreshTextField: false,
+            readsUserInfo: false,
+            storesHeight: false,
+            usesChatTextFieldOutlet: false,
+            changesComposerFrame: false,
+            changesChatScroll: false,
+            pageName: nil,
+            invokesEndEditing: false
+        )
+    }
+
+    /// Row-count call site for `numberOfRowsInSection`. The count is
+    /// `comments(in:sectionKeys:section:)?.count ?? 0`. A missing
+    /// section, including a negative index and `Int.max`, returns `0`.
+    /// Do not clamp the section. Do not return a neighbor count. A
+    /// present section whose value is not `[NSDictionary]` also
+    /// returns `0`. An empty comment array returns `0` and still
+    /// counts as found. Do not trim the section key. `" bike "` is
+    /// not `"bike"`. Do not look up a row. Do not fold
+    /// `chatRowHeightApplySchedule` or `chatCellApplySchedule` into
+    /// the count. Do not call `numberOfRowsInSection` from tests. Do
+    /// not load the chat table. `identifiersMatch(nil, "")` stays true
+    /// and must not change the count.
+    class func chatRowCountApplySchedule(
+        sortedChat: NSDictionary,
+        sectionKeys: [String],
+        section: Int
+    ) -> ChatRowCountApplySchedule {
+        let key = sectionKey(sectionKeys, section: section)
+        let rows = comments(in: sortedChat, sectionKeys: sectionKeys, section: section)
+        let found = rows != nil
+        let count = rows?.count ?? 0
+        return ChatRowCountApplySchedule(
+            count: count,
+            section: section,
+            sectionKey: key,
+            commentsFound: found,
+            missingSection: key == nil,
+            fallbackCount: 0,
+            returnsZeroOnMiss: true,
+            clampsSection: false,
+            usesNeighborCount: false,
+            readsComments: true,
+            readsSectionKey: true,
+            looksUpRow: false,
+            trimsKey: false,
+            callsNumberOfRows: false,
+            callsNumberOfSections: false,
+            readsTable: false,
+            readsIndexPath: false,
+            measuresHeight: false,
+            paintsChrome: false,
+            loadsAvatar: false,
+            movesHolderX: false,
+            foldsHeightIntoCount: false,
+            readsHeightApply: false,
+            foldsCellApplyIntoCount: false,
+            readsCellApply: false,
+            foldsScrollIntoCount: false,
+            readsScrollApply: false,
+            usesHeaderTitle: false,
+            groupsHours: false,
+            usesIdentifiersMatch: false,
+            dismissesChat: false,
+            posts: false,
+            reloadsTrades: false,
+            filtersDates: false,
+            replacesChat: false,
+            unwrapsJSON: false,
+            schedulesTimer: false,
+            resignsComposer: false,
+            createsFreshTextField: false,
+            readsUserInfo: false,
+            storesHeight: false,
+            usesChatTextFieldOutlet: false,
+            changesComposerFrame: false,
+            changesChatScroll: false,
+            pageName: nil,
+            invokesEndEditing: false
+        )
+    }
+
     func numberOfSections(in tableView: UITableView) -> Int {
-        return sectionKeys.count
+        return ChatViewController.chatSectionCountApplySchedule(
+            sectionKeys: sectionKeys
+        ).count
     }
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        return ChatViewController.comments(in: sortedChat, sectionKeys: sectionKeys, section: section)?.count ?? 0
+        return ChatViewController.chatRowCountApplySchedule(
+            sortedChat: sortedChat,
+            sectionKeys: sectionKeys,
+            section: section
+        ).count
     }
     /// Section header height. `heightForHeaderInSection` and the header
     /// view both use this. It does not look up a title.
@@ -3397,6 +3527,112 @@ struct ChatRowHeightApplySchedule {
     let groupsHours: Bool
     let usesHeaderTitle: Bool
     let trimsMessage: Bool
+    let usesIdentifiersMatch: Bool
+    let dismissesChat: Bool
+    let posts: Bool
+    let reloadsTrades: Bool
+    let filtersDates: Bool
+    let replacesChat: Bool
+    let unwrapsJSON: Bool
+    let schedulesTimer: Bool
+    let resignsComposer: Bool
+    let createsFreshTextField: Bool
+    let readsUserInfo: Bool
+    let storesHeight: Bool
+    let usesChatTextFieldOutlet: Bool
+    let changesComposerFrame: Bool
+    let changesChatScroll: Bool
+    let pageName: String?
+    let invokesEndEditing: Bool
+}
+
+/// Section count call site. `numberOfSections` stays
+/// `sectionKeys.count`. Do not count comments or `sortedChat` keys.
+/// Duplicate keys still count as separate sections. Do not trim a
+/// key. Do not call `numberOfSections` from tests. Do not load the
+/// chat table.
+struct ChatSectionCountApplySchedule {
+    let count: Int
+    let readsSectionKeys: Bool
+    let readsSortedChat: Bool
+    let countsComments: Bool
+    let uniqueKeys: Bool
+    let clampsCount: Bool
+    let trimsKey: Bool
+    let callsNumberOfSections: Bool
+    let callsNumberOfRows: Bool
+    let readsTable: Bool
+    let readsIndexPath: Bool
+    let measuresHeight: Bool
+    let paintsChrome: Bool
+    let loadsAvatar: Bool
+    let movesHolderX: Bool
+    let foldsHeightIntoCount: Bool
+    let readsHeightApply: Bool
+    let foldsCellApplyIntoCount: Bool
+    let readsCellApply: Bool
+    let foldsScrollIntoCount: Bool
+    let readsScrollApply: Bool
+    let usesHeaderTitle: Bool
+    let groupsHours: Bool
+    let usesIdentifiersMatch: Bool
+    let dismissesChat: Bool
+    let posts: Bool
+    let reloadsTrades: Bool
+    let filtersDates: Bool
+    let replacesChat: Bool
+    let unwrapsJSON: Bool
+    let schedulesTimer: Bool
+    let resignsComposer: Bool
+    let createsFreshTextField: Bool
+    let readsUserInfo: Bool
+    let storesHeight: Bool
+    let usesChatTextFieldOutlet: Bool
+    let changesComposerFrame: Bool
+    let changesChatScroll: Bool
+    let pageName: String?
+    let invokesEndEditing: Bool
+}
+
+/// Row-count call site. The count is
+/// `comments(in:sectionKeys:section:)?.count ?? 0`. A missing
+/// section, including a negative index and `Int.max`, returns `0`.
+/// Do not clamp the section. Do not return a neighbor count. A
+/// present section whose value is not `[NSDictionary]` also returns
+/// `0`. An empty comment array returns `0` and still counts as
+/// found. Do not trim the section key. Do not look up a row. Do not
+/// call `numberOfRowsInSection` from tests. Do not load the chat
+/// table.
+struct ChatRowCountApplySchedule {
+    let count: Int
+    let section: Int
+    let sectionKey: String?
+    let commentsFound: Bool
+    let missingSection: Bool
+    let fallbackCount: Int
+    let returnsZeroOnMiss: Bool
+    let clampsSection: Bool
+    let usesNeighborCount: Bool
+    let readsComments: Bool
+    let readsSectionKey: Bool
+    let looksUpRow: Bool
+    let trimsKey: Bool
+    let callsNumberOfRows: Bool
+    let callsNumberOfSections: Bool
+    let readsTable: Bool
+    let readsIndexPath: Bool
+    let measuresHeight: Bool
+    let paintsChrome: Bool
+    let loadsAvatar: Bool
+    let movesHolderX: Bool
+    let foldsHeightIntoCount: Bool
+    let readsHeightApply: Bool
+    let foldsCellApplyIntoCount: Bool
+    let readsCellApply: Bool
+    let foldsScrollIntoCount: Bool
+    let readsScrollApply: Bool
+    let usesHeaderTitle: Bool
+    let groupsHours: Bool
     let usesIdentifiersMatch: Bool
     let dismissesChat: Bool
     let posts: Bool

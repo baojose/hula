@@ -30924,6 +30924,605 @@ class HulaTests: XCTestCase {
         ))
     }
 
+    func testChatRowCountApplyReturnsZeroForMissingSections() {
+        let productsReceivedTag = 90447
+        XCTAssertTrue(ProductIdentityPolicy.identifiersMatch(nil, ""))
+        XCTAssertFalse(TradeTurnPolicy.idsMatch(nil, ""))
+        XCTAssertNotEqual(
+            TradeTurnPolicy.idsMatch(nil, ""),
+            ProductIdentityPolicy.identifiersMatch(nil, "")
+        )
+        XCTAssertEqual(ChatViewController().keyboardHeight, CGFloat(150))
+        XCTAssertTrue(HulaConstants.apiURL.hasSuffix("/"))
+
+        func comment(_ message: String, _ userId: String = "me") -> NSDictionary {
+            let item = NSMutableDictionary()
+            item.setValue(message, forKey: "message")
+            item.setValue(userId, forKey: "user_id")
+            item.setValue("2026-12-20T10:02:00.000Z", forKey: "date")
+            return item
+        }
+        func sections(_ keys: [String]) -> ChatSectionCountApplySchedule {
+            return ChatViewController.chatSectionCountApplySchedule(sectionKeys: keys)
+        }
+        func rows(
+            _ sorted: NSDictionary,
+            _ keys: [String],
+            _ section: Int
+        ) -> ChatRowCountApplySchedule {
+            return ChatViewController.chatRowCountApplySchedule(
+                sortedChat: sorted,
+                sectionKeys: keys,
+                section: section
+            )
+        }
+        func assertSectionIdle(_ action: ChatSectionCountApplySchedule) {
+            XCTAssertTrue(action.readsSectionKeys)
+            XCTAssertFalse(action.readsSortedChat)
+            XCTAssertFalse(action.countsComments)
+            XCTAssertFalse(action.uniqueKeys)
+            XCTAssertFalse(action.clampsCount)
+            XCTAssertFalse(action.trimsKey)
+            XCTAssertFalse(action.callsNumberOfSections)
+            XCTAssertFalse(action.callsNumberOfRows)
+            XCTAssertFalse(action.readsTable)
+            XCTAssertFalse(action.readsIndexPath)
+            XCTAssertFalse(action.measuresHeight)
+            XCTAssertFalse(action.paintsChrome)
+            XCTAssertFalse(action.loadsAvatar)
+            XCTAssertFalse(action.movesHolderX)
+            XCTAssertFalse(action.foldsHeightIntoCount)
+            XCTAssertFalse(action.readsHeightApply)
+            XCTAssertFalse(action.foldsCellApplyIntoCount)
+            XCTAssertFalse(action.readsCellApply)
+            XCTAssertFalse(action.foldsScrollIntoCount)
+            XCTAssertFalse(action.readsScrollApply)
+            XCTAssertFalse(action.usesHeaderTitle)
+            XCTAssertFalse(action.groupsHours)
+            XCTAssertFalse(action.usesIdentifiersMatch)
+            XCTAssertFalse(action.dismissesChat)
+            XCTAssertFalse(action.posts)
+            XCTAssertFalse(action.reloadsTrades)
+            XCTAssertFalse(action.filtersDates)
+            XCTAssertFalse(action.replacesChat)
+            XCTAssertFalse(action.unwrapsJSON)
+            XCTAssertFalse(action.schedulesTimer)
+            XCTAssertFalse(action.resignsComposer)
+            XCTAssertFalse(action.createsFreshTextField)
+            XCTAssertFalse(action.readsUserInfo)
+            XCTAssertFalse(action.storesHeight)
+            XCTAssertFalse(action.usesChatTextFieldOutlet)
+            XCTAssertFalse(action.changesComposerFrame)
+            XCTAssertFalse(action.changesChatScroll)
+            XCTAssertNil(action.pageName)
+            XCTAssertNotEqual(action.pageName, "" as String?)
+            XCTAssertNotEqual(action.pageName, "chat" as String?)
+            XCTAssertFalse(action.invokesEndEditing)
+        }
+        func assertRowIdle(_ action: ChatRowCountApplySchedule) {
+            XCTAssertEqual(action.fallbackCount, 0)
+            XCTAssertTrue(action.returnsZeroOnMiss)
+            XCTAssertFalse(action.clampsSection)
+            XCTAssertFalse(action.usesNeighborCount)
+            XCTAssertTrue(action.readsComments)
+            XCTAssertTrue(action.readsSectionKey)
+            XCTAssertFalse(action.looksUpRow)
+            XCTAssertFalse(action.trimsKey)
+            XCTAssertFalse(action.callsNumberOfRows)
+            XCTAssertFalse(action.callsNumberOfSections)
+            XCTAssertFalse(action.readsTable)
+            XCTAssertFalse(action.readsIndexPath)
+            XCTAssertFalse(action.measuresHeight)
+            XCTAssertFalse(action.paintsChrome)
+            XCTAssertFalse(action.loadsAvatar)
+            XCTAssertFalse(action.movesHolderX)
+            XCTAssertFalse(action.foldsHeightIntoCount)
+            XCTAssertFalse(action.readsHeightApply)
+            XCTAssertFalse(action.foldsCellApplyIntoCount)
+            XCTAssertFalse(action.readsCellApply)
+            XCTAssertFalse(action.foldsScrollIntoCount)
+            XCTAssertFalse(action.readsScrollApply)
+            XCTAssertFalse(action.usesHeaderTitle)
+            XCTAssertFalse(action.groupsHours)
+            XCTAssertFalse(action.usesIdentifiersMatch)
+            XCTAssertFalse(action.dismissesChat)
+            XCTAssertFalse(action.posts)
+            XCTAssertFalse(action.reloadsTrades)
+            XCTAssertFalse(action.filtersDates)
+            XCTAssertFalse(action.replacesChat)
+            XCTAssertFalse(action.unwrapsJSON)
+            XCTAssertFalse(action.schedulesTimer)
+            XCTAssertFalse(action.resignsComposer)
+            XCTAssertFalse(action.createsFreshTextField)
+            XCTAssertFalse(action.readsUserInfo)
+            XCTAssertFalse(action.storesHeight)
+            XCTAssertFalse(action.usesChatTextFieldOutlet)
+            XCTAssertFalse(action.changesComposerFrame)
+            XCTAssertFalse(action.changesChatScroll)
+            XCTAssertNil(action.pageName)
+            XCTAssertNotEqual(action.pageName, "" as String?)
+            XCTAssertNotEqual(action.pageName, "chat" as String?)
+            XCTAssertFalse(action.invokesEndEditing)
+        }
+        func assertMiss(
+            _ action: ChatRowCountApplySchedule,
+            section: Int
+        ) {
+            assertRowIdle(action)
+            XCTAssertEqual(action.section, section)
+            XCTAssertNil(action.sectionKey)
+            XCTAssertFalse(action.commentsFound)
+            XCTAssertTrue(action.missingSection)
+            XCTAssertEqual(action.count, 0)
+            XCTAssertEqual(action.count, action.fallbackCount)
+        }
+        func assertFound(
+            _ action: ChatRowCountApplySchedule,
+            section: Int,
+            key: String,
+            count: Int
+        ) {
+            assertRowIdle(action)
+            XCTAssertEqual(action.section, section)
+            XCTAssertEqual(action.sectionKey, key as String?)
+            XCTAssertTrue(action.commentsFound)
+            XCTAssertFalse(action.missingSection)
+            XCTAssertEqual(action.count, count)
+        }
+        func assertUnreadable(
+            _ action: ChatRowCountApplySchedule,
+            section: Int,
+            key: String
+        ) {
+            assertRowIdle(action)
+            XCTAssertEqual(action.section, section)
+            XCTAssertEqual(action.sectionKey, key as String?)
+            XCTAssertFalse(action.commentsFound)
+            XCTAssertFalse(action.missingSection)
+            XCTAssertEqual(action.count, 0)
+            XCTAssertEqual(action.count, action.fallbackCount)
+        }
+
+        let emptySections = sections([])
+        assertSectionIdle(emptySections)
+        XCTAssertEqual(emptySections.count, 0)
+        let oneSection = sections(["2026-12-20T10"])
+        assertSectionIdle(oneSection)
+        XCTAssertEqual(oneSection.count, 1)
+        XCTAssertEqual(oneSection.count, ["2026-12-20T10"].count)
+        let twoSections = sections(["2026-12-20T10", "2026-12-20T11"])
+        assertSectionIdle(twoSections)
+        XCTAssertEqual(twoSections.count, 2)
+        let duplicateSections = sections(["2026-12-20T10", "2026-12-20T10"])
+        assertSectionIdle(duplicateSections)
+        XCTAssertEqual(duplicateSections.count, 2)
+        XCTAssertNotEqual(duplicateSections.count, 1)
+        let paddedSections = sections([" 2026-12-20T10 "])
+        assertSectionIdle(paddedSections)
+        XCTAssertEqual(paddedSections.count, 1)
+        XCTAssertNotEqual(paddedSections.count, 0)
+
+        let first = comment("hi")
+        let second = comment("yo", "peer")
+        let third = comment("ok")
+        let sorted = NSMutableDictionary()
+        sorted.setValue([first, second, third], forKey: "2026-12-20T10")
+        sorted.setValue([second], forKey: "2026-12-20T11")
+        let keys = ["2026-12-20T10", "2026-12-20T11"]
+
+        let firstRows = rows(sorted, keys, 0)
+        assertFound(firstRows, section: 0, key: "2026-12-20T10", count: 3)
+        XCTAssertEqual(
+            firstRows.count,
+            ChatViewController.comments(in: sorted, sectionKeys: keys, section: 0)?.count ?? 0
+        )
+        XCTAssertNotEqual(firstRows.count, 1)
+        let secondRows = rows(sorted, keys, 1)
+        assertFound(secondRows, section: 1, key: "2026-12-20T11", count: 1)
+        XCTAssertEqual(
+            secondRows.count,
+            ChatViewController.comments(in: sorted, sectionKeys: keys, section: 1)?.count ?? 0
+        )
+        XCTAssertNotEqual(secondRows.count, firstRows.count)
+        XCTAssertNotEqual(secondRows.count, 3)
+
+        let missingTail = rows(sorted, keys, 2)
+        assertMiss(missingTail, section: 2)
+        XCTAssertNil(ChatViewController.comments(in: sorted, sectionKeys: keys, section: 2))
+        XCTAssertNotEqual(missingTail.count, secondRows.count)
+        XCTAssertNotEqual(missingTail.count, firstRows.count)
+        let missingFar = rows(sorted, keys, 9)
+        assertMiss(missingFar, section: 9)
+        XCTAssertNotEqual(missingFar.count, secondRows.count)
+        let negative = rows(sorted, keys, -1)
+        assertMiss(negative, section: -1)
+        XCTAssertEqual(negative.section, -1)
+        XCTAssertNotEqual(negative.section, 0)
+        XCTAssertNotEqual(negative.count, firstRows.count)
+        let huge = rows(sorted, keys, Int.max)
+        assertMiss(huge, section: Int.max)
+        XCTAssertNotEqual(huge.count, firstRows.count)
+        XCTAssertNotEqual(huge.count, secondRows.count)
+        let minSection = rows(sorted, keys, Int.min)
+        assertMiss(minSection, section: Int.min)
+        XCTAssertNotEqual(minSection.count, firstRows.count)
+
+        let emptyKeys = rows(sorted, [], 0)
+        assertMiss(emptyKeys, section: 0)
+        XCTAssertEqual(sections([]).count, 0)
+        XCTAssertNotEqual(emptyKeys.count, firstRows.count)
+        let emptyTable = rows(NSDictionary(), keys, 0)
+        assertUnreadable(emptyTable, section: 0, key: "2026-12-20T10")
+        XCTAssertEqual(sections(keys).count, 2)
+        XCTAssertNotEqual(emptyTable.count, firstRows.count)
+
+        let emptyBucket = NSMutableDictionary()
+        emptyBucket.setValue([] as [NSDictionary], forKey: "2026-12-20T10")
+        let emptyRows = rows(emptyBucket, ["2026-12-20T10"], 0)
+        assertFound(emptyRows, section: 0, key: "2026-12-20T10", count: 0)
+        XCTAssertTrue(emptyRows.commentsFound)
+        XCTAssertEqual(emptyRows.count, missingTail.count)
+        XCTAssertNotEqual(emptyRows.commentsFound, missingTail.commentsFound)
+
+        let extra = NSMutableDictionary()
+        extra.setValue([first, second, third], forKey: "2026-12-20T10")
+        extra.setValue([second], forKey: "2026-12-20T11")
+        extra.setValue([first, second], forKey: "orphan")
+        let extraRows = rows(extra, keys, 0)
+        assertFound(extraRows, section: 0, key: "2026-12-20T10", count: 3)
+        XCTAssertEqual(sections(keys).count, 2)
+        XCTAssertNotEqual(sections(keys).count, extra.count)
+        let orphanSection = rows(extra, keys, 2)
+        assertMiss(orphanSection, section: 2)
+        XCTAssertNotEqual(orphanSection.count, 2)
+
+        let missingKey = NSMutableDictionary()
+        missingKey.setValue([first], forKey: "other")
+        let missingKeyRows = rows(missingKey, ["2026-12-20T10"], 0)
+        assertUnreadable(missingKeyRows, section: 0, key: "2026-12-20T10")
+        XCTAssertNotEqual(missingKeyRows.count, 1)
+
+        let stringValue = NSMutableDictionary()
+        stringValue.setValue("216", forKey: "2026-12-20T10")
+        assertUnreadable(rows(stringValue, ["2026-12-20T10"], 0), section: 0, key: "2026-12-20T10")
+        let numberValue = NSMutableDictionary()
+        numberValue.setValue(NSNumber(value: 2), forKey: "2026-12-20T10")
+        assertUnreadable(rows(numberValue, ["2026-12-20T10"], 0), section: 0, key: "2026-12-20T10")
+        let nullValue = NSMutableDictionary()
+        nullValue.setValue(NSNull(), forKey: "2026-12-20T10")
+        assertUnreadable(rows(nullValue, ["2026-12-20T10"], 0), section: 0, key: "2026-12-20T10")
+        let dictValue = NSMutableDictionary()
+        dictValue.setValue(first, forKey: "2026-12-20T10")
+        assertUnreadable(rows(dictValue, ["2026-12-20T10"], 0), section: 0, key: "2026-12-20T10")
+        let stringArray = NSMutableDictionary()
+        stringArray.setValue(["hi", "yo"], forKey: "2026-12-20T10")
+        assertUnreadable(rows(stringArray, ["2026-12-20T10"], 0), section: 0, key: "2026-12-20T10")
+        let mixed = NSMutableArray()
+        mixed.add(first)
+        mixed.add("nope")
+        let mixedValue = NSMutableDictionary()
+        mixedValue.setValue(mixed, forKey: "2026-12-20T10")
+        assertUnreadable(rows(mixedValue, ["2026-12-20T10"], 0), section: 0, key: "2026-12-20T10")
+        XCTAssertNil(
+            ChatViewController.comments(
+                in: mixedValue,
+                sectionKeys: ["2026-12-20T10"],
+                section: 0
+            )
+        )
+
+        let paddedKey = " 2026-12-20T10 "
+        let paddedChat = NSMutableDictionary()
+        paddedChat.setValue([first, second], forKey: paddedKey)
+        paddedChat.setValue([third], forKey: "2026-12-20T10")
+        let paddedRows = rows(paddedChat, [paddedKey], 0)
+        assertFound(paddedRows, section: 0, key: paddedKey, count: 2)
+        XCTAssertNotEqual(paddedRows.sectionKey, "2026-12-20T10" as String?)
+        XCTAssertNotEqual(paddedRows.count, 1)
+        let trimmedLookup = rows(paddedChat, ["2026-12-20T10"], 0)
+        assertFound(trimmedLookup, section: 0, key: "2026-12-20T10", count: 1)
+        XCTAssertNotEqual(trimmedLookup.count, paddedRows.count)
+        let bikeKey = " bike "
+        let bikeChat = NSMutableDictionary()
+        bikeChat.setValue([comment(" hello ", " bike ")], forKey: bikeKey)
+        let bikeRows = rows(bikeChat, [bikeKey], 0)
+        assertFound(bikeRows, section: 0, key: bikeKey, count: 1)
+        XCTAssertNotEqual(bikeRows.sectionKey, "bike" as String?)
+        XCTAssertEqual(
+            ChatViewController.comment(
+                in: bikeChat,
+                sectionKeys: [bikeKey],
+                section: 0,
+                row: 0
+            )?.object(forKey: "message") as? String,
+            " hello "
+        )
+        XCTAssertFalse(bikeRows.trimsKey)
+        XCTAssertFalse(bikeRows.looksUpRow)
+
+        let blankKey = ""
+        let blankChat = NSMutableDictionary()
+        blankChat.setValue([first], forKey: blankKey)
+        let blankRows = rows(blankChat, [blankKey], 0)
+        assertFound(blankRows, section: 0, key: blankKey, count: 1)
+        XCTAssertTrue(ProductIdentityPolicy.identifiersMatch(nil, ""))
+        XCTAssertFalse(blankRows.usesIdentifiersMatch)
+        XCTAssertNotEqual(blankRows.sectionKey, nil as String?)
+
+        let duplicateChat = NSMutableDictionary()
+        duplicateChat.setValue([first, second], forKey: "2026-12-20T10")
+        let duplicateKeys = ["2026-12-20T10", "2026-12-20T10"]
+        XCTAssertEqual(sections(duplicateKeys).count, 2)
+        let duplicateFirst = rows(duplicateChat, duplicateKeys, 0)
+        let duplicateSecond = rows(duplicateChat, duplicateKeys, 1)
+        assertFound(duplicateFirst, section: 0, key: "2026-12-20T10", count: 2)
+        assertFound(duplicateSecond, section: 1, key: "2026-12-20T10", count: 2)
+        XCTAssertEqual(duplicateFirst.count, duplicateSecond.count)
+        XCTAssertNotEqual(sections(duplicateKeys).count, 1)
+
+        let hour10 = "2026-12-20T10:02:00.000Z"
+        let hour11 = "2026-12-20T11:02:00.000Z"
+        let groupedMessage = NSMutableDictionary()
+        groupedMessage.setValue(hour10, forKey: "date")
+        groupedMessage.setValue("keep", forKey: "message")
+        groupedMessage.setValue("me", forKey: "user_id")
+        let laterMessage = NSMutableDictionary()
+        laterMessage.setValue(hour11, forKey: "date")
+        laterMessage.setValue("later", forKey: "message")
+        laterMessage.setValue("peer", forKey: "user_id")
+        let grouped = ChatViewController.chatHourSections(
+            chat: [groupedMessage, groupedMessage, laterMessage]
+        )
+        XCTAssertEqual(grouped.sectionKeys, ["2026-12-20T10", "2026-12-20T11"])
+        let groupedSections = sections(grouped.sectionKeys)
+        assertSectionIdle(groupedSections)
+        XCTAssertEqual(groupedSections.count, grouped.sectionKeys.count)
+        XCTAssertEqual(groupedSections.count, 2)
+        let groupedFirst = rows(grouped.sortedChat, grouped.sectionKeys, 0)
+        assertFound(groupedFirst, section: 0, key: "2026-12-20T10", count: 2)
+        let groupedSecond = rows(grouped.sortedChat, grouped.sectionKeys, 1)
+        assertFound(groupedSecond, section: 1, key: "2026-12-20T11", count: 1)
+        let groupedMiss = rows(grouped.sortedChat, grouped.sectionKeys, -1)
+        assertMiss(groupedMiss, section: -1)
+        XCTAssertNotEqual(groupedMiss.count, groupedFirst.count)
+        let groupedTail = rows(grouped.sortedChat, grouped.sectionKeys, Int.max)
+        assertMiss(groupedTail, section: Int.max)
+        XCTAssertNotEqual(groupedTail.count, groupedSecond.count)
+
+        let header = ChatViewController.chatSectionHeaderTitle(
+            sectionKeys: grouped.sectionKeys,
+            section: 0,
+            sortedChat: grouped.sortedChat,
+            relativeLabel: { _ in return "10 AM" }
+        )
+        XCTAssertEqual(header.commentCount, 2)
+        XCTAssertEqual(header.commentCount, groupedFirst.count)
+        XCTAssertFalse(groupedFirst.usesHeaderTitle)
+        let missingHeader = ChatViewController.chatSectionHeaderTitle(
+            sectionKeys: grouped.sectionKeys,
+            section: -1,
+            sortedChat: grouped.sortedChat,
+            relativeLabel: { _ in return "10 AM" }
+        )
+        XCTAssertEqual(missingHeader.commentCount, 0)
+        XCTAssertEqual(missingHeader.commentCount, groupedMiss.count)
+        XCTAssertEqual(missingHeader.sectionKey, "")
+        XCTAssertNil(groupedMiss.sectionKey)
+
+        let height = ChatViewController.chatRowHeightApplySchedule(
+            comment: groupedMessage,
+            cellWidth: 180,
+            cellFont: UIFont.systemFont(ofSize: 12)
+        )
+        XCTAssertTrue(height.measuresMessage)
+        XCTAssertFalse(height.usesFallbackHeight)
+        XCTAssertFalse(groupedFirst.measuresHeight)
+        XCTAssertFalse(groupedFirst.readsHeightApply)
+        XCTAssertFalse(groupedFirst.foldsHeightIntoCount)
+        let missingHeight = ChatViewController.chatRowHeightApplySchedule(
+            comment: nil,
+            cellWidth: 180,
+            cellFont: UIFont.systemFont(ofSize: 12)
+        )
+        XCTAssertEqual(missingHeight.height, CGFloat(100))
+        XCTAssertEqual(groupedMiss.count, 0)
+        XCTAssertNotEqual(CGFloat(groupedMiss.count), missingHeight.height)
+
+        let chrome = ChatViewController.chatCellChrome(
+            comment: groupedMessage,
+            viewerId: "me",
+            userNick: "Ada",
+            youLabel: "You"
+        )
+        XCTAssertTrue(chrome.appliesChrome)
+        XCTAssertEqual(chrome.holderOriginX, CGFloat(121))
+        XCTAssertFalse(groupedFirst.paintsChrome)
+        XCTAssertFalse(groupedFirst.movesHolderX)
+        XCTAssertNotEqual(chrome.holderOriginX, CGFloat(groupedFirst.count))
+        let painted = ChatViewController.chatCellApplySchedule(
+            comment: groupedMessage,
+            viewerId: "me",
+            userNick: "Ada",
+            youLabel: "You"
+        )
+        XCTAssertTrue(painted.appliesChrome)
+        XCTAssertEqual(painted.holderOriginX, CGFloat(121) as CGFloat?)
+        XCTAssertFalse(groupedFirst.foldsCellApplyIntoCount)
+        XCTAssertFalse(groupedFirst.readsCellApply)
+        XCTAssertFalse(groupedFirst.loadsAvatar)
+        let other = ChatViewController.chatCellChrome(
+            comment: groupedMessage,
+            viewerId: "peer",
+            userNick: "Ada",
+            youLabel: "You"
+        )
+        XCTAssertEqual(other.holderOriginX, CGFloat(182))
+        XCTAssertNotEqual(other.holderOriginX, chrome.holderOriginX)
+        XCTAssertFalse(groupedFirst.movesHolderX)
+
+        let quiet = ChatViewController.chatDataScrollApplySchedule(
+            previousSectionCount: 1,
+            previousHash: 7,
+            nextSectionCount: 1,
+            nextHash: 7,
+            forze: false,
+            savedOffset: CGPoint(x: 0, y: 12),
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        XCTAssertFalse(quiet.scrolls)
+        XCTAssertTrue(quiet.reloadsOutsideHop)
+        XCTAssertFalse(groupedFirst.readsScrollApply)
+        XCTAssertFalse(groupedFirst.foldsScrollIntoCount)
+        XCTAssertFalse(groupedFirst.changesChatScroll)
+        let shrink = ChatViewController.chatDataScrollApplySchedule(
+            previousSectionCount: 3,
+            previousHash: 7,
+            nextSectionCount: 1,
+            nextHash: 7,
+            forze: false,
+            savedOffset: CGPoint(x: 0, y: 12),
+            contentHeight: 400,
+            frameHeight: 100
+        )
+        XCTAssertTrue(shrink.scrolls)
+        XCTAssertEqual(shrink.bottomY, CGFloat(300) as CGFloat?)
+        XCTAssertNotEqual(shrink.bottomY, CGFloat(100) as CGFloat?)
+        XCTAssertFalse(groupedFirst.readsScrollApply)
+
+        let poll = ChatViewController.chatRefreshApplySchedule(
+            apiBase: HulaConstants.apiURL,
+            tradeId: " bike ",
+            seededChat: [groupedMessage as NSDictionary],
+            httpOk: true,
+            json: [groupedMessage],
+            forze: false
+        )
+        XCTAssertTrue(poll.replacesChat)
+        XCTAssertEqual(poll.tradeId, " bike ")
+        XCTAssertFalse(groupedFirst.replacesChat)
+        XCTAssertNotEqual(groupedFirst.replacesChat, poll.replacesChat)
+        let stringPoll = ChatViewController.chatRefreshApplySchedule(
+            apiBase: HulaConstants.apiURL,
+            tradeId: " bike ",
+            seededChat: [groupedMessage as NSDictionary],
+            httpOk: true,
+            json: "216",
+            forze: true
+        )
+        XCTAssertFalse(stringPoll.replacesChat)
+        XCTAssertNotEqual(groupedFirst.count, 216)
+
+        let send = ChatViewController.chatSendCallbackSchedule(
+            apiBase: HulaConstants.apiURL,
+            tradeId: " bike ",
+            draft: " hello ",
+            httpOk: true,
+            json: NSDictionary(),
+            phase: .callback
+        )
+        XCTAssertTrue(send.clearsTextField)
+        XCTAssertTrue(send.posts)
+        XCTAssertEqual(send.keptDraft, "")
+        XCTAssertFalse(groupedFirst.posts)
+        XCTAssertNotEqual(groupedFirst.posts, send.posts)
+
+        let frameValue = NSValue(cgRect: CGRect(x: 12, y: 40, width: 375, height: 216))
+        let shown = ChatViewController.chatKeyboardWillShow(
+            userInfo: [UIKeyboardFrameEndUserInfoKey: frameValue],
+            viewSize: CGSize(width: 375, height: 667)
+        )
+        XCTAssertTrue(shown.storesHeight)
+        XCTAssertEqual(shown.height, CGFloat(216) as CGFloat?)
+        XCTAssertEqual(shown.duration, 0.3)
+        XCTAssertEqual(shown.frame.origin.y, CGFloat(-216))
+        XCTAssertFalse(shown.resignsComposer)
+        XCTAssertFalse(groupedFirst.storesHeight)
+        XCTAssertFalse(groupedFirst.readsUserInfo)
+        let stringHeight = ChatViewController.chatKeyboardWillShow(
+            userInfo: [UIKeyboardFrameEndUserInfoKey: "216"],
+            viewSize: CGSize(width: 375, height: 667)
+        )
+        XCTAssertFalse(stringHeight.storesHeight)
+        XCTAssertNotEqual(stringHeight.height, CGFloat(216) as CGFloat?)
+        XCTAssertNotEqual(CGFloat(groupedFirst.count), CGFloat(216))
+
+        let begin = ChatViewController.chatTextFieldDidBeginEditing(
+            keyboardHeight: 216,
+            viewSize: CGSize(width: 375, height: 667)
+        )
+        XCTAssertTrue(begin.usesPassedTextField)
+        XCTAssertFalse(begin.usesChatTextFieldOutlet)
+        XCTAssertFalse(groupedFirst.usesChatTextFieldOutlet)
+        let end = ChatViewController.chatTextFieldDidEndEditing(
+            keyboardHeight: 216,
+            viewSize: CGSize(width: 375, height: 667)
+        )
+        XCTAssertFalse(end.up)
+        XCTAssertEqual(end.duration, 0.2)
+        XCTAssertEqual(end.frame.origin.y, CGFloat(0))
+        XCTAssertFalse(groupedFirst.invokesEndEditing)
+        let dismiss = ChatViewController.chatEndEditing(
+            keyboardHeight: 216,
+            viewSize: CGSize(width: 375, height: 667)
+        )
+        XCTAssertTrue(dismiss.createsFreshTextField)
+        XCTAssertTrue(dismiss.resignsComposer)
+        XCTAssertFalse(groupedFirst.createsFreshTextField)
+        XCTAssertFalse(groupedFirst.resignsComposer)
+
+        let close = ChatViewController.chatCloseDismiss(
+            tradeId: " bike ",
+            draft: " hello ",
+            httpOk: true,
+            json: NSDictionary()
+        )
+        XCTAssertTrue(close.dismissesChat)
+        XCTAssertTrue(close.reloadsTrades)
+        XCTAssertEqual(close.tradeId, " bike ")
+        XCTAssertEqual(close.keptDraft, " hello ")
+        XCTAssertFalse(groupedFirst.dismissesChat)
+        XCTAssertFalse(groupedFirst.reloadsTrades)
+
+        let load = ChatViewController.chatComposerFrame(phase: .didLoad)
+        XCTAssertEqual(load.cornerRadius, CGFloat(15) as CGFloat?)
+        XCTAssertEqual(load.borderWidth, CGFloat(1.0) as CGFloat?)
+        XCTAssertEqual(load.borderAlpha, CGFloat(0.8) as CGFloat?)
+        XCTAssertEqual(NSStringFromSelector(load.tapSelector), "endEditing")
+        XCTAssertFalse(groupedFirst.changesComposerFrame)
+        let timerLoad = ChatViewController.chatRefreshTimer(phase: .didLoad)
+        XCTAssertEqual(timerLoad.interval, 4 as TimeInterval?)
+        let timerAppear = ChatViewController.chatRefreshTimer(phase: .willAppear)
+        XCTAssertEqual(timerAppear.interval, 10 as TimeInterval?)
+        XCTAssertFalse(groupedFirst.schedulesTimer)
+        let screen = ChatViewController.chatAppearAnalytics(phase: .willAppear)
+        XCTAssertEqual(screen.pageName, "chat" as String?)
+        XCTAssertNil(groupedFirst.pageName)
+        XCTAssertNotEqual(groupedFirst.pageName, screen.pageName)
+
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.portrait))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.portraitUpsideDown))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.landscapeLeft))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.faceUp))
+        XCTAssertFalse(ChatViewController.shouldAutoDismissForOrientation(.unknown))
+        XCTAssertNil(HLSwappViewController.chatSegueBadgeHide(
+            resolvedTrade: nil,
+            storedPeerId: " bike "
+        ).hidesCurrentChatBadge)
+        XCTAssertFalse(TradeTurnPolicy.showsWaitingForReply(
+            turnUserId: "peer",
+            viewerId: "me",
+            waitingTurnEnabled: false
+        ))
+        XCTAssertFalse(TradeTurnPolicy.shouldBlockOffer(
+            turnUserId: "peer",
+            viewerId: "me",
+            buttonTag: 1,
+            productsReceivedTag: productsReceivedTag,
+            turnGateEnabled: false
+        ))
+    }
+
     private func nickJSON(_ raw: String) -> Any? {
         guard let data = raw.data(using: String.Encoding.utf8) else {
             return nil
